@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Plus, Search, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth'
+import { exportCSV } from '../lib/export'
 const COND = ['Baik', 'Cukup', 'Rusak Ringan', 'Rusak Berat'], PS = 10
 const BADGE = { Tersedia: 'bg-green-50 text-ok', 'Dalam Perawatan': 'bg-amber-50 text-amber-700', Rusak: 'bg-red-50 text-bad' }
 export default function Assets() {
@@ -26,6 +27,7 @@ export default function Assets() {
     (a.code + a.name + (a.brand || '') + (a.model || '')).toLowerCase().includes(q.toLowerCase()))
     .sort((x, y) => { const u = val(x, sort.k) ?? '', v = val(y, sort.k) ?? ''; return (u > v ? 1 : u < v ? -1 : 0) * sort.d }), [rows, q, cat, loc, cond, st, sort])
   const pages = Math.max(1, Math.ceil(list.length / PS)), view = list.slice((page - 1) * PS, page * PS)
+  const asRows = () => list.map(a => ({ Kode: a.code, 'Nama Barang': a.name, Kategori: a.asset_types?.categories?.name, Jenis: a.asset_types?.name, Merek: a.brand, Model: a.model, Quantity: a.qty_total, Satuan: a.unit, Tersedia: a.qty_available, Lokasi: a.locations?.name, Departemen: a.departments?.name, Kondisi: a.condition, Status: a.status, 'Tanggal Pengadaan': a.procurement_date, 'Penanggung Jawab': a.responsible }))
   async function del(a) {
     if (!window.confirm(`Hapus aset "${a.name}"? Riwayatnya tetap tersimpan.`)) return
     const { error } = await supabase.from('assets').update({ deleted_at: new Date().toISOString() }).eq('id', a.id)
@@ -42,6 +44,8 @@ export default function Assets() {
         <select className="inp w-auto" value={cond} onChange={e => { setCond(e.target.value); setPage(1) }}><option value="">Semua kondisi</option>{COND.map(c => <option key={c}>{c}</option>)}</select>
         <select className="inp w-auto" value={st} onChange={e => { setSt(e.target.value); setPage(1) }}><option value="">Semua status</option>{['Tersedia', 'Dalam Perawatan', 'Rusak'].map(c => <option key={c}>{c}</option>)}</select>
         {canWrite && <button className="btn flex items-center gap-2" onClick={() => setModal({ type: 'add' })}><Plus size={16} />Tambah Aset</button>}
+        <button className="btn2" onClick={() => exportCSV(asRows(), 'aset') || flash('Tidak ada data untuk diexport.', true)}>Export Excel</button>
+        <button className="btn2" onClick={() => window.print()}>Export PDF</button>
       </div>
       {msg && <div className={`mb-3 px-4 py-2 rounded-xl text-white font-semibold ${msg.e ? 'bg-bad' : 'bg-ok'}`}>{msg.t}</div>}
       <div className="card p-0 overflow-x-auto"><table className="w-full text-sm">

@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { LayoutDashboard, Boxes, Tags, MapPin, ArrowLeftRight, ShieldCheck, Wrench, LogOut, Menu } from 'lucide-react'
+import { LayoutDashboard, Boxes, Tags, MapPin, ArrowLeftRight, ShieldCheck, Wrench, BarChart3, Users, KeyRound, LogOut, Menu } from 'lucide-react'
 import { useAuth } from '../auth'
+import { supabase } from '../lib/supabase'
 const ROLE = { admin: 'Administrator', staff: 'Staff', viewer: 'Viewer' }
 export default function Layout() {
-  const [open, setOpen] = useState(false)
-  const { profile, role, signOut } = useAuth()
+  const [open, setOpen] = useState(false), [pwd, setPwd] = useState(false)
+  const { profile, role, isAdmin, signOut } = useAuth()
   const item = ({ isActive }) => `flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold mb-1 ${isActive ? 'bg-navy text-white' : 'text-mute hover:bg-soft'}`
   return (
     <div className="min-h-screen">
@@ -19,16 +20,41 @@ export default function Layout() {
           <NavLink to="/movements" className={item}><ArrowLeftRight size={18} />Riwayat Pergerakan</NavLink>
           <NavLink to="/qc" className={item}><ShieldCheck size={18} />Quality Check</NavLink>
           <NavLink to="/maintenance" className={item}><Wrench size={18} />Maintenance</NavLink>
+          <NavLink to="/reports" className={item}><BarChart3 size={18} />Reports</NavLink>
+          {isAdmin && <NavLink to="/users" className={item}><Users size={18} />User Management</NavLink>}
         </nav>
         <div className="border-t border-line pt-3">
           <div className="px-2 text-sm font-semibold truncate">{profile.full_name || 'Pengguna'}</div>
           <div className="px-2 text-xs text-mute mb-2">{ROLE[role]}</div>
+          <button onClick={() => setPwd(true)} className="btn2 w-full mb-2 flex items-center justify-center gap-2"><KeyRound size={16} />Ganti Password</button>
           <button onClick={signOut} className="btn2 w-full flex items-center justify-center gap-2"><LogOut size={16} />Keluar</button>
         </div>
       </aside>
       <main className="md:ml-60 p-4 md:p-6">
         <button className="md:hidden btn2 mb-3" onClick={() => setOpen(!open)} aria-label="Menu"><Menu size={18} /></button>
-        <Outlet />
+        <Outlet />{pwd && <PasswordModal onClose={() => setPwd(false)} />}
       </main>
+    </div>)
+}
+
+function PasswordModal({ onClose }) {
+  const [p, setP] = useState(''), [c, setC] = useState(''), [err, setErr] = useState(''), [ok, setOk] = useState(false), [busy, setBusy] = useState(false)
+  async function submit(e) {
+    e.preventDefault(); setErr('')
+    if (p.length < 8) return setErr('Password minimal 8 karakter.')
+    if (p !== c) return setErr('Konfirmasi password tidak sama.')
+    setBusy(true); const { error } = await supabase.auth.updateUser({ password: p }); setBusy(false)
+    error ? setErr(error.message) : setOk(true)
+  }
+  return (
+    <div className="fixed inset-0 bg-black/40 grid place-items-center p-4 z-50">
+      <form onSubmit={submit} className="bg-white rounded-2xl p-5 w-full max-w-sm">
+        <h2 className="font-bold text-lg mb-3">Ganti Password</h2>
+        {ok ? <p className="text-ok font-semibold">Password berhasil diganti.</p> : <>
+          <label className="text-xs font-bold text-mute">Password baru<input className="inp font-normal text-ink mb-3" type="password" value={p} onChange={e => setP(e.target.value)} /></label>
+          <label className="text-xs font-bold text-mute">Ulangi password baru<input className="inp font-normal text-ink" type="password" value={c} onChange={e => setC(e.target.value)} /></label>
+          {err && <div className="text-bad text-sm mt-2">{err}</div>}</>}
+        <div className="flex justify-end gap-2 mt-4"><button type="button" className="btn2" onClick={onClose}>{ok ? 'Tutup' : 'Batal'}</button>{!ok && <button className="btn" disabled={busy}>Simpan</button>}</div>
+      </form>
     </div>)
 }
