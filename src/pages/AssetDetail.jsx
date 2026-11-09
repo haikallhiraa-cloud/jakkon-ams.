@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth'
 import { AddForm, StockForm } from './Assets'
 import { RB } from './QualityCheck'
+import QCDetail from '../components/QCDetail'
 import { rp } from './Maintenance'
 const BADGE = { Tersedia: 'bg-green-50 text-ok', 'Dalam Perawatan': 'bg-amber-50 text-amber-700', Rusak: 'bg-red-50 text-bad' }
 export default function AssetDetail() {
@@ -22,7 +23,7 @@ export default function AssetDetail() {
       supabase.from('categories').select('*').order('name'), supabase.from('asset_types').select('*').order('name'),
       supabase.from('locations').select('*').order('name'), supabase.from('departments').select('*').order('name'),
       supabase.from('asset_transfers').select('*,from_loc:locations!asset_transfers_from_location_id_fkey(name),to_loc:locations!asset_transfers_to_location_id_fkey(name),profiles(full_name)').eq('asset_id', id).order('created_at', { ascending: false }),
-      supabase.from('quality_checks').select('*,quality_check_items(passed)').eq('asset_id', id).order('checked_at', { ascending: false }),
+      supabase.from('quality_checks').select('*,quality_check_items(item,passed,photo_path)').eq('asset_id', id).order('checked_at', { ascending: false }),
       supabase.from('maintenance').select('*').eq('asset_id', id).order('created_at', { ascending: false })])
     setMoves(m.data || []); setTransfers(tr.data || []); setQcs(qc.data || []); setMts(mt.data || []); setRef({ cats: c.data || [], types: t.data || [], locs: l.data || [], deps: d.data || [] })
   }
@@ -71,7 +72,7 @@ export default function AssetDetail() {
             {!transfers.length && <tr><td className="td text-mute" colSpan={5}>Belum ada perpindahan.</td></tr>}</tbody></table></div>
       <div className="card overflow-x-auto"><h2 className="font-bold mb-2">Riwayat Quality Check</h2>
         <table className="w-full text-sm"><thead><tr>{['Tanggal', 'Pemeriksa', 'Hasil', 'Checklist', 'Catatan'].map(h => <th key={h} className="th">{h}</th>)}</tr></thead>
-          <tbody>{qcs.map(q => <tr key={q.id}><td className="td">{q.checked_at}</td><td className="td">{q.inspector}</td><td className="td"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${RB[q.result]}`}>{q.result}</span></td><td className="td">{q.quality_check_items.filter(i => i.passed).length}/{q.quality_check_items.length} baik</td><td className="td whitespace-normal">{q.notes}</td></tr>)}
+          <tbody>{qcs.map(q => <tr key={q.id}><td className="td">{q.checked_at}</td><td className="td">{q.inspector}</td><td className="td"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${RB[q.result]}`}>{q.result}</span></td><td className="td"><QCDetail items={q.quality_check_items} /></td><td className="td whitespace-normal">{q.notes}</td></tr>)}
             {!qcs.length && <tr><td className="td text-mute" colSpan={5}>Belum ada pemeriksaan.</td></tr>}</tbody></table></div>
       <div className="card overflow-x-auto"><h2 className="font-bold mb-2">Riwayat Maintenance</h2>
         <table className="w-full text-sm"><thead><tr>{['Mulai', 'Selesai', 'Kerusakan', 'Tindakan', 'Biaya', 'Status'].map(h => <th key={h} className="th">{h}</th>)}</tr></thead>

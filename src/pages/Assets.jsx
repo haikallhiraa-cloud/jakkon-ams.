@@ -11,7 +11,7 @@ export default function Assets() {
   const [rows, setRows] = useState([]), [ref, setRef] = useState({ cats: [], types: [], locs: [], deps: [] })
   const [q, setQ] = useState(''), [cat, setCat] = useState(''), [page, setPage] = useState(1)
   const [loc, setLoc] = useState(''), [cond, setCond] = useState(''), [st, setSt] = useState(''), [sort, setSort] = useState({ k: 'code', d: 1 })
-  const [modal, setModal] = useState(null), [msg, setMsg] = useState(null)
+  const [modal, setModal] = useState(null), [msg, setMsg] = useState(null), [sel, setSel] = useState(new Set())
   const flash = (t, e) => { setMsg({ t, e }); setTimeout(() => setMsg(null), 4000) }
   async function load() {
     const [a, c, t, l, d] = await Promise.all([
@@ -28,6 +28,22 @@ export default function Assets() {
     .sort((x, y) => { const u = val(x, sort.k) ?? '', v = val(y, sort.k) ?? ''; return (u > v ? 1 : u < v ? -1 : 0) * sort.d }), [rows, q, cat, loc, cond, st, sort])
   const pages = Math.max(1, Math.ceil(list.length / PS)), view = list.slice((page - 1) * PS, page * PS)
   const asRows = () => list.map(a => ({ Kode: a.code, 'Nama Barang': a.name, Kategori: a.asset_types?.categories?.name, Jenis: a.asset_types?.name, Merek: a.brand, Model: a.model, Quantity: a.qty_total, Satuan: a.unit, Tersedia: a.qty_available, Lokasi: a.locations?.name, Departemen: a.departments?.name, Kondisi: a.condition, Status: a.status, 'Tanggal Pengadaan': a.procurement_date, 'Penanggung Jawab': a.responsible }))
+  const selIds = list.filter(a => sel.has(a.id)).map(a => a.id)
+  const allSel = list.length > 0 && selIds.length === list.length
+  const toggleAll = () => setSel(allSel ? new Set() : new Set(list.map(a => a.id)))
+  const toggle = id => setSel(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
+  async function delMany() {
+    const ids = selIds
+    if (!ids.length) return
+    const ok = ids.length <= 5 ? window.confirm(`Hapus ${ids.length} aset terpilih? Riwayatnya tetap tersimpan.`)
+      : window.prompt(`Anda akan menghapus ${ids.length} aset${ids.length === rows.length ? ' (SEMUA aset)' : ''}. Ketik HAPUS untuk melanjutkan.`) === 'HAPUS'
+    if (!ok) return
+    for (let i = 0; i < ids.length; i += 100) {
+      const { error } = await supabase.from('assets').update({ deleted_at: new Date().toISOString() }).in('id', ids.slice(i, i + 100))
+      if (error) { flash('Gagal menghapus: ' + error.message, true); setSel(new Set()); load(); return }
+    }
+    setSel(new Set()); flash(`${ids.length} aset dihapus`); load()
+  }
   async function del(a) {
     if (!window.confirm(`Hapus aset "${a.name}"? Riwayatnya tetap tersimpan.`)) return
     const { error } = await supabase.from('assets').update({ deleted_at: new Date().toISOString() }).eq('id', a.id)
@@ -47,11 +63,12 @@ export default function Assets() {
         <button className="btn2" onClick={() => exportCSV(asRows(), 'aset') || flash('Tidak ada data untuk diexport.', true)}>Export Excel</button>
         <button className="btn2" onClick={() => window.print()}>Export PDF</button>
         {canWrite && <Link to="/import" className="btn2">Impor Excel</Link>}
+        {isAdmin && selIds.length > 0 && <button className="btn2 !text-bad" onClick={delMany}>Hapus Terpilih ({selIds.length})</button>}
       </div>
       {msg && <div className={`mb-3 px-4 py-2 rounded-xl text-white font-semibold ${msg.e ? 'bg-bad' : 'bg-ok'}`}>{msg.t}</div>}
       <div className="card p-0 overflow-x-auto"><table className="w-full text-sm">
-        <thead><tr>{[['code', 'Kode'], ['name', 'Nama Barang'], ['cat', 'Kategori'], ['type', 'Jenis'], ['brand', 'Merek'], ['qty_total', 'Total'], ['qty_available', 'Tersedia'], ['loc', 'Lokasi'], ['condition', 'Kondisi'], ['status', 'Status']].map(([k, h]) => <th key={k} className="th cursor-pointer select-none" onClick={() => setSort({ k, d: sort.k === k ? -sort.d : 1 })}>{h}{sort.k === k ? (sort.d > 0 ? ' ↑' : ' ↓') : ''}</th>)}<th className="th">Aksi</th></tr></thead>
-        <tbody>{view.map(a => <tr key={a.id}>
+        <thead><tr>{isAdmin && <th className="th"><input type="checkbox" checked={allSel} onChange={toggleAll} aria-label="Pilih semua" /></th>}{[['code', 'Kode'], ['name', 'Nama Barang'], ['cat', 'Kategori'], ['type', 'Jenis'], ['brand', 'Merek'], ['qty_total', 'Total'], ['qty_available', 'Tersedia'], ['loc', 'Lokasi'], ['condition', 'Kondisi'], ['status', 'Status']].map(([k, h]) => <th key={k} className="th cursor-pointer select-none" onClick={() => setSort({ k, d: sort.k === k ? -sort.d : 1 })}>{h}{sort.k === k ? (sort.d > 0 ? ' ↑' : ' ↓') : ''}</th>)}<th className="th">Aksi</th></tr></thead>
+        <tbody>{view.map(a => <tr key={a.id}>{isAdmin && <td className="td"><input type="checkbox" checked={sel.has(a.id)} onChange={() => toggle(a.id)} aria-label={`Pilih ${a.name}`} /></td>}
           <td className="td"><Link to={`/assets/${a.id}`} className="text-brand font-semibold">{a.code}</Link></td><td className="td font-semibold">{a.name}</td><td className="td">{a.asset_types?.categories?.name}</td><td className="td">{a.asset_types?.name}</td>
           <td className="td">{a.brand}</td><td className="td">{a.qty_total} {a.unit}</td><td className="td">{a.qty_available}</td><td className="td">{a.locations?.name}</td>
           <td className="td">{a.condition}</td><td className="td"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${BADGE[a.status]}`}>{a.status}</span></td>
