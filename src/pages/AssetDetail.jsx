@@ -7,18 +7,19 @@ import { AddForm, StockForm } from './Assets'
 const BADGE = { Tersedia: 'bg-green-50 text-ok', 'Dalam Perawatan': 'bg-amber-50 text-amber-700', Rusak: 'bg-red-50 text-bad' }
 export default function AssetDetail() {
   const { id } = useParams(), { canWrite } = useAuth()
-  const [a, setA] = useState(null), [moves, setMoves] = useState([]), [ref, setRef] = useState({ cats: [], types: [], locs: [], deps: [] })
+  const [a, setA] = useState(null), [moves, setMoves] = useState([]), [transfers, setTransfers] = useState([]), [ref, setRef] = useState({ cats: [], types: [], locs: [], deps: [] })
   const [modal, setModal] = useState(null), [msg, setMsg] = useState(''), [err, setErr] = useState('')
   async function load() {
     const r = await supabase.from('assets').select('*,asset_types(name,categories(name)),locations(name),departments(name)').eq('id', id).is('deleted_at', null).maybeSingle()
     if (r.error) return setErr(r.error.message)
     if (!r.data) return setErr('Aset tidak ditemukan.')
     setA(r.data)
-    const [m, c, t, l, d] = await Promise.all([
+    const [m, c, t, l, d, tr] = await Promise.all([
       supabase.from('stock_movements').select('*,profiles(full_name)').eq('asset_id', id).order('created_at', { ascending: false }),
       supabase.from('categories').select('*').order('name'), supabase.from('asset_types').select('*').order('name'),
-      supabase.from('locations').select('*').order('name'), supabase.from('departments').select('*').order('name')])
-    setMoves(m.data || []); setRef({ cats: c.data || [], types: t.data || [], locs: l.data || [], deps: d.data || [] })
+      supabase.from('locations').select('*').order('name'), supabase.from('departments').select('*').order('name'),
+      supabase.from('asset_transfers').select('*,from_loc:locations!asset_transfers_from_location_id_fkey(name),to_loc:locations!asset_transfers_to_location_id_fkey(name),profiles(full_name)').eq('asset_id', id).order('created_at', { ascending: false })])
+    setMoves(m.data || []); setTransfers(tr.data || []); setRef({ cats: c.data || [], types: t.data || [], locs: l.data || [], deps: d.data || [] })
   }
   useEffect(() => { load() }, [id])
   const done = m => { setModal(null); setMsg(m); setTimeout(() => setMsg(''), 4000); load() }
@@ -33,6 +34,7 @@ export default function AssetDetail() {
         <Link to="/assets" className="btn2 flex items-center gap-2"><ArrowLeft size={16} />Kembali</Link>
         {canWrite && <button className="btn" onClick={() => setModal('stock')}>Ubah Stok</button>}
         {canWrite && <button className="btn2" onClick={() => setModal('edit')}>Edit Aset</button>}
+        {canWrite && <button className="btn2" onClick={() => setModal('move')}>Pindahkan</button>}
       </div>
       {msg && <div className="px-4 py-2 rounded-xl text-white font-semibold bg-ok">{msg}</div>}
       <div className="card"><h1 className="text-xl font-extrabold mb-4">{a.name}</h1>
@@ -43,8 +45,33 @@ export default function AssetDetail() {
           <tbody>{moves.map(m => <tr key={m.id}><td className="td">{new Date(m.created_at).toLocaleString('id-ID')}</td><td className="td">{m.movement_type}</td>
             <td className="td">{m.delta > 0 ? '+' : ''}{m.delta}</td><td className="td">{m.qty_before}</td><td className="td">{m.qty_after}</td><td className="td whitespace-normal">{m.reason}</td><td className="td">{m.profiles?.full_name || '-'}</td></tr>)}
             {!moves.length && <tr><td className="td text-mute" colSpan={7}>Belum ada riwayat stok.</td></tr>}</tbody></table></div>
+      <div className="card overflow-x-auto"><h2 className="font-bold mb-2">Riwayat Perpindahan Lokasi</h2>
+        <table className="w-full text-sm"><thead><tr>{['Tanggal', 'Dari', 'Ke', 'Alasan', 'Oleh'].map(h => <th key={h} className="th">{h}</th>)}</tr></thead>
+          <tbody>{transfers.map(r => <tr key={r.id}><td className="td">{new Date(r.created_at).toLocaleString('id-ID')}</td><td className="td">{r.from_loc?.name || '-'}</td><td className="td">{r.to_loc?.name}</td><td className="td whitespace-normal">{r.reason}</td><td className="td">{r.profiles?.full_name || '-'}</td></tr>)}
+            {!transfers.length && <tr><td className="td text-mute" colSpan={5}>Belum ada perpindahan.</td></tr>}</tbody></table></div>
       {modal && <div className="fixed inset-0 bg-black/40 grid place-items-center p-4 z-50"><div className="bg-white rounded-2xl p-5 w-full max-w-xl max-h-[92vh] overflow-auto">
         <button className="float-right" onClick={() => setModal(null)} aria-label="Tutup">✕</button>
-        {modal === 'stock' ? <StockForm a={a} done={done} /> : <AddForm ref_={ref} asset={a} done={done} />}</div></div>}
+        {modal === 'stock' ? <StockForm a={a} done={done} /> : modal === 'move' ? <TransferForm a={a} locs={ref.locs} done={done} /> : <AddForm ref_={ref} asset={a} done={done} />}</div></div>}
     </div>)
+}
+
+function TransferForm({ a, locs, done }) {
+  const [to, setTo] = useState(''), [reason, setReason] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
+  async function submit(e) {
+    e.preventDefault(); setErr('')
+    if (!to) return setErr('Pilih lokasi tujuan.')
+    if (+to === a.location_id) return setErr('Lokasi tujuan sama dengan lokasi saat ini.')
+    if (!reason.trim()) return setErr('Alasan pemindahan wajib diisi.')
+    setBusy(true)
+    const { error } = await supabase.rpc('transfer_asset', { p_asset: a.id, p_to: +to, p_reason: reason })
+    setBusy(false)
+    error ? setErr(error.message) : done('Aset berhasil dipindahkan')
+  }
+  return (
+    <form onSubmit={submit}><h2 className="font-bold text-lg">Pindahkan Aset</h2>
+      <p className="text-sm text-mute mb-3">{a.name} · lokasi saat ini: {a.locations?.name || '-'}</p>
+      <label className="text-xs font-bold text-mute">Lokasi tujuan<select className="inp font-normal text-ink mb-3" value={to} onChange={e => setTo(e.target.value)}><option value="">Pilih...</option>{locs.filter(l => l.id !== a.location_id).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
+      <label className="text-xs font-bold text-mute">Alasan *<textarea className="inp font-normal text-ink" rows={2} value={reason} onChange={e => setReason(e.target.value)} /></label>
+      {err && <div className="text-bad text-sm mt-3">{err}</div>}
+      <div className="flex justify-end mt-4"><button className="btn" disabled={busy}>{busy ? 'Menyimpan...' : 'Pindahkan'}</button></div></form>)
 }
