@@ -8,6 +8,8 @@ import AssetDetail from './pages/AssetDetail'
 import Categories from './pages/Categories'
 import Locations from './pages/Locations'
 import Movements from './pages/Movements'
+import QualityCheck from './pages/QualityCheck'
+import Maintenance from './pages/Maintenance'
 export default function App() {
   const { session, profile, loading, signOut } = useAuth()
   if (loading) return <div className="p-10 text-mute">Memuat...</div>
@@ -19,6 +21,6 @@ export default function App() {
       <button className="btn2" onClick={signOut}>Keluar</button></div></div>)
   return (
     <Routes><Route element={<Layout />}>
-      <Route index element={<Dashboard />} /><Route path="assets" element={<Assets />} /><Route path="assets/:id" element={<AssetDetail />} /><Route path="categories" element={<Categories />} /><Route path="locations" element={<Locations />} /><Route path="movements" element={<Movements />} />
+      <Route index element={<Dashboard />} /><Route path="assets" element={<Assets />} /><Route path="assets/:id" element={<AssetDetail />} /><Route path="categories" element={<Categories />} /><Route path="locations" element={<Locations />} /><Route path="movements" element={<Movements />} /><Route path="qc" element={<QualityCheck />} /><Route path="maintenance" element={<Maintenance />} />
       <Route path="*" element={<Navigate to="/" replace />} /></Route></Routes>)
 }

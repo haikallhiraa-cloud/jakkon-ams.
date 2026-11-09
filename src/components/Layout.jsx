@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { LayoutDashboard, Boxes, Tags, MapPin, ArrowLeftRight, LogOut, Menu } from 'lucide-react'
+import { LayoutDashboard, Boxes, Tags, MapPin, ArrowLeftRight, ShieldCheck, Wrench, LogOut, Menu } from 'lucide-react'
 import { useAuth } from '../auth'
 const ROLE = { admin: 'Administrator', staff: 'Staff', viewer: 'Viewer' }
 export default function Layout() {
@@ -17,6 +17,8 @@ export default function Layout() {
           <NavLink to="/categories" className={item}><Tags size={18} />Kategori Aset</NavLink>
           <NavLink to="/locations" className={item}><MapPin size={18} />Lokasi Aset</NavLink>
           <NavLink to="/movements" className={item}><ArrowLeftRight size={18} />Riwayat Pergerakan</NavLink>
+          <NavLink to="/qc" className={item}><ShieldCheck size={18} />Quality Check</NavLink>
+          <NavLink to="/maintenance" className={item}><Wrench size={18} />Maintenance</NavLink>
         </nav>
         <div className="border-t border-line pt-3">
           <div className="px-2 text-sm font-semibold truncate">{profile.full_name || 'Pengguna'}</div>
