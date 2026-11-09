@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { LayoutDashboard, Boxes, Tags, MapPin, ArrowLeftRight, ShieldCheck, Wrench, BarChart3, Users, KeyRound, LogOut, Menu } from 'lucide-react'
+import { LayoutDashboard, Boxes, Tags, MapPin, ArrowLeftRight, ShieldCheck, Wrench, BarChart3, Users, KeyRound, Upload, LogOut, Menu } from 'lucide-react'
 import { useAuth } from '../auth'
 import { supabase } from '../lib/supabase'
 const ROLE = { admin: 'Administrator', staff: 'Staff', viewer: 'Viewer' }
 export default function Layout() {
   const [open, setOpen] = useState(false), [pwd, setPwd] = useState(false)
-  const { profile, role, isAdmin, signOut } = useAuth()
+  const { profile, role, isAdmin, canWrite, signOut } = useAuth()
   const item = ({ isActive }) => `flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold mb-1 ${isActive ? 'bg-navy text-white' : 'text-mute hover:bg-soft'}`
   return (
     <div className="min-h-screen">
@@ -15,6 +15,7 @@ export default function Layout() {
         <nav onClick={() => setOpen(false)} className="flex-1">
           <NavLink to="/" end className={item}><LayoutDashboard size={18} />Dashboard</NavLink>
           <NavLink to="/assets" className={item}><Boxes size={18} />Semua Aset</NavLink>
+          {canWrite && <NavLink to="/import" className={item}><Upload size={18} />Impor Data</NavLink>}
           <NavLink to="/categories" className={item}><Tags size={18} />Kategori Aset</NavLink>
           <NavLink to="/locations" className={item}><MapPin size={18} />Lokasi Aset</NavLink>
           <NavLink to="/movements" className={item}><ArrowLeftRight size={18} />Riwayat Pergerakan</NavLink>

@@ -46,6 +46,7 @@ export default function Assets() {
         {canWrite && <button className="btn flex items-center gap-2" onClick={() => setModal({ type: 'add' })}><Plus size={16} />Tambah Aset</button>}
         <button className="btn2" onClick={() => exportCSV(asRows(), 'aset') || flash('Tidak ada data untuk diexport.', true)}>Export Excel</button>
         <button className="btn2" onClick={() => window.print()}>Export PDF</button>
+        {canWrite && <Link to="/import" className="btn2">Impor Excel</Link>}
       </div>
       {msg && <div className={`mb-3 px-4 py-2 rounded-xl text-white font-semibold ${msg.e ? 'bg-bad' : 'bg-ok'}`}>{msg.t}</div>}
       <div className="card p-0 overflow-x-auto"><table className="w-full text-sm">
