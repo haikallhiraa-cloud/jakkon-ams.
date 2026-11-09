@@ -4,6 +4,7 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis
 import { supabase } from '../lib/supabase'
 const COLORS = ['#0B3B6F', '#145A9C', '#3B82C4', '#7DB2E3', '#BBD7F2']
 const ACT = { INSERT: 'Ditambahkan', UPDATE: 'Diubah', DELETE: 'Dihapus' }
+const ENT = { assets: 'aset', categories: 'kategori', asset_types: 'jenis aset', locations: 'lokasi', departments: 'departemen', profiles: 'pengguna', stock_movements: 'transaksi stok', asset_transfers: 'perpindahan aset', quality_checks: 'quality check', maintenance: 'maintenance' }
 export default function Dashboard() {
   const [rows, setRows] = useState(null), [logs, setLogs] = useState([]), [err, setErr] = useState('')
   useEffect(() => { (async () => {
@@ -34,7 +35,7 @@ export default function Dashboard() {
         <div className="card"><h2 className="font-bold mb-2">Status Kondisi Aset</h2>
           {byCond.length ? <ResponsiveContainer width="100%" height={220}><BarChart data={byCond}><XAxis dataKey="name" fontSize={11} /><YAxis allowDecimals={false} fontSize={11} /><Tooltip /><Bar dataKey="value" fill="#145A9C" radius={[6, 6, 0, 0]} /></BarChart></ResponsiveContainer> : <Empty />}</div>
         <div className="card"><h2 className="font-bold mb-2">Aktivitas Terbaru</h2>
-          {logs.length ? logs.map(l => <div key={l.id} className="py-2 border-b border-line text-sm"><b>{ACT[l.action]} {l.entity.replace('_', ' ')}</b><div className="text-mute text-xs">{l.detail?.name || l.detail?.code || ''} · {new Date(l.created_at).toLocaleString('id-ID')}</div></div>) : <Empty />}</div>
+          {logs.length ? logs.map(l => <div key={l.id} className="py-2 border-b border-line text-sm"><b>{ACT[l.action]} {ENT[l.entity] || l.entity}</b><div className="text-mute text-xs">{l.detail?.name || l.detail?.code || ''} · {new Date(l.created_at).toLocaleString('id-ID')}</div></div>) : <Empty />}</div>
       </div>
       <div className="card overflow-x-auto"><h2 className="font-bold mb-2">Aset yang Membutuhkan Perhatian</h2>
         <table className="w-full text-sm"><thead><tr><th className="th">Kode</th><th className="th">Nama</th><th className="th">Status</th><th className="th">Catatan</th></tr></thead>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Plus, Search, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth'
@@ -8,6 +9,7 @@ export default function Assets() {
   const { canWrite, isAdmin } = useAuth()
   const [rows, setRows] = useState([]), [ref, setRef] = useState({ cats: [], types: [], locs: [], deps: [] })
   const [q, setQ] = useState(''), [cat, setCat] = useState(''), [page, setPage] = useState(1)
+  const [loc, setLoc] = useState(''), [cond, setCond] = useState(''), [st, setSt] = useState(''), [sort, setSort] = useState({ k: 'code', d: 1 })
   const [modal, setModal] = useState(null), [msg, setMsg] = useState(null)
   const flash = (t, e) => { setMsg({ t, e }); setTimeout(() => setMsg(null), 4000) }
   async function load() {
@@ -19,8 +21,10 @@ export default function Assets() {
     setRows(a.data); setRef({ cats: c.data || [], types: t.data || [], locs: l.data || [], deps: d.data || [] })
   }
   useEffect(() => { load() }, [])
-  const list = useMemo(() => rows.filter(a => (!cat || String(a.category_id) === cat) &&
-    (a.code + a.name + (a.brand || '') + (a.model || '')).toLowerCase().includes(q.toLowerCase())), [rows, q, cat])
+  const val = (a, k) => k === 'cat' ? a.asset_types?.categories?.name : k === 'type' ? a.asset_types?.name : k === 'loc' ? a.locations?.name : a[k]
+  const list = useMemo(() => rows.filter(a => (!cat || String(a.category_id) === cat) && (!loc || String(a.location_id) === loc) && (!cond || a.condition === cond) && (!st || a.status === st) &&
+    (a.code + a.name + (a.brand || '') + (a.model || '')).toLowerCase().includes(q.toLowerCase()))
+    .sort((x, y) => { const u = val(x, sort.k) ?? '', v = val(y, sort.k) ?? ''; return (u > v ? 1 : u < v ? -1 : 0) * sort.d }), [rows, q, cat, loc, cond, st, sort])
   const pages = Math.max(1, Math.ceil(list.length / PS)), view = list.slice((page - 1) * PS, page * PS)
   async function del(a) {
     if (!window.confirm(`Hapus aset "${a.name}"? Riwayatnya tetap tersimpan.`)) return
@@ -34,16 +38,19 @@ export default function Assets() {
           <input className="inp pl-9" placeholder="Cari kode, nama, merek..." value={q} onChange={e => { setQ(e.target.value); setPage(1) }} /></div>
         <select className="inp w-auto" value={cat} onChange={e => { setCat(e.target.value); setPage(1) }}>
           <option value="">Semua kategori</option>{ref.cats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+        <select className="inp w-auto" value={loc} onChange={e => { setLoc(e.target.value); setPage(1) }}><option value="">Semua lokasi</option>{ref.locs.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select>
+        <select className="inp w-auto" value={cond} onChange={e => { setCond(e.target.value); setPage(1) }}><option value="">Semua kondisi</option>{COND.map(c => <option key={c}>{c}</option>)}</select>
+        <select className="inp w-auto" value={st} onChange={e => { setSt(e.target.value); setPage(1) }}><option value="">Semua status</option>{['Tersedia', 'Dalam Perawatan', 'Rusak'].map(c => <option key={c}>{c}</option>)}</select>
         {canWrite && <button className="btn flex items-center gap-2" onClick={() => setModal({ type: 'add' })}><Plus size={16} />Tambah Aset</button>}
       </div>
       {msg && <div className={`mb-3 px-4 py-2 rounded-xl text-white font-semibold ${msg.e ? 'bg-bad' : 'bg-ok'}`}>{msg.t}</div>}
       <div className="card p-0 overflow-x-auto"><table className="w-full text-sm">
-        <thead><tr>{['Kode', 'Nama Barang', 'Kategori', 'Jenis', 'Merek', 'Total', 'Tersedia', 'Lokasi', 'Kondisi', 'Status', 'Aksi'].map(h => <th key={h} className="th">{h}</th>)}</tr></thead>
+        <thead><tr>{[['code', 'Kode'], ['name', 'Nama Barang'], ['cat', 'Kategori'], ['type', 'Jenis'], ['brand', 'Merek'], ['qty_total', 'Total'], ['qty_available', 'Tersedia'], ['loc', 'Lokasi'], ['condition', 'Kondisi'], ['status', 'Status']].map(([k, h]) => <th key={k} className="th cursor-pointer select-none" onClick={() => setSort({ k, d: sort.k === k ? -sort.d : 1 })}>{h}{sort.k === k ? (sort.d > 0 ? ' ↑' : ' ↓') : ''}</th>)}<th className="th">Aksi</th></tr></thead>
         <tbody>{view.map(a => <tr key={a.id}>
-          <td className="td">{a.code}</td><td className="td font-semibold">{a.name}</td><td className="td">{a.asset_types?.categories?.name}</td><td className="td">{a.asset_types?.name}</td>
+          <td className="td"><Link to={`/assets/${a.id}`} className="text-brand font-semibold">{a.code}</Link></td><td className="td font-semibold">{a.name}</td><td className="td">{a.asset_types?.categories?.name}</td><td className="td">{a.asset_types?.name}</td>
           <td className="td">{a.brand}</td><td className="td">{a.qty_total} {a.unit}</td><td className="td">{a.qty_available}</td><td className="td">{a.locations?.name}</td>
           <td className="td">{a.condition}</td><td className="td"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${BADGE[a.status]}`}>{a.status}</span></td>
-          <td className="td space-x-2">{canWrite && <button className="btn2 !py-1 !px-3 text-xs" onClick={() => setModal({ type: 'stock', a })}>Stok</button>}
+          <td className="td space-x-2">{canWrite && <button className="btn2 !py-1 !px-3 text-xs" onClick={() => setModal({ type: 'edit', a })}>Edit</button>}{canWrite && <button className="btn2 !py-1 !px-3 text-xs" onClick={() => setModal({ type: 'stock', a })}>Stok</button>}
             {isAdmin && <button className="btn2 !py-1 !px-3 text-xs !text-bad" onClick={() => del(a)}>Hapus</button>}</td></tr>)}
           {!view.length && <tr><td className="td text-mute" colSpan={11}>Belum ada aset yang cocok.</td></tr>}</tbody></table></div>
       <div className="flex justify-end items-center gap-2 mt-3 text-sm text-mute">{list.length} aset · Halaman {page}/{pages}
@@ -51,39 +58,40 @@ export default function Assets() {
         <button className="btn2 !py-1" disabled={page >= pages} onClick={() => setPage(page + 1)}>Berikutnya</button></div>
       {modal && <div className="fixed inset-0 bg-black/40 grid place-items-center p-4 z-50"><div className="bg-white rounded-2xl p-5 w-full max-w-xl max-h-[92vh] overflow-auto">
         <button className="float-right" onClick={() => setModal(null)} aria-label="Tutup"><X size={18} /></button>
-        {modal.type === 'add' ? <AddForm ref_={ref} done={m => { setModal(null); flash(m); load() }} /> : <StockForm a={modal.a} done={m => { setModal(null); flash(m); load() }} />}
+        {modal.type === 'stock' ? <StockForm a={modal.a} done={m => { setModal(null); flash(m); load() }} /> : <AddForm ref_={ref} asset={modal.a} done={m => { setModal(null); flash(m); load() }} />}
       </div></div>}
     </div>)
 }
-function AddForm({ ref_, done }) {
-  const [f, setF] = useState({ name: '', category_id: '', type_id: '', brand: '', model: '', qty: 1, unit: 'Unit', location_id: '', department_id: '', condition: 'Baik', date: '', responsible: '', value: 0 })
+export function AddForm({ ref_, done, asset }) {
+  const [f, setF] = useState(asset ? { name: asset.name, category_id: String(asset.category_id), type_id: String(asset.type_id), brand: asset.brand || '', model: asset.model || '', qty: asset.qty_total, unit: asset.unit, location_id: String(asset.location_id || ''), department_id: String(asset.department_id || ''), condition: asset.condition, date: asset.procurement_date || '', responsible: asset.responsible || '', value: asset.acquisition_value || 0 } : { name: '', category_id: '', type_id: '', brand: '', model: '', qty: 1, unit: 'Unit', location_id: '', department_id: '', condition: 'Baik', date: '', responsible: '', value: 0 })
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false)
   const set = k => e => setF({ ...f, [k]: e.target.value, ...(k === 'category_id' ? { type_id: '' } : {}) })
   async function submit(e) {
     e.preventDefault(); setErr('')
     const qty = Number(f.qty)
     if (!f.name.trim() || !f.type_id) return setErr('Nama barang, kategori, dan jenis wajib diisi.')
-    if (!Number.isInteger(qty) || qty < 0) return setErr('Quantity harus bilangan bulat, tidak boleh negatif.')
+    if (!asset && (!Number.isInteger(qty) || qty < 0)) return setErr('Quantity harus bilangan bulat, tidak boleh negatif.')
     setBusy(true)
-    const { error } = await supabase.from('assets').insert({ name: f.name.trim(), category_id: +f.category_id, type_id: +f.type_id, brand: f.brand, model: f.model, qty_total: qty, unit: f.unit || 'Unit',
-      location_id: +f.location_id || null, department_id: +f.department_id || null, condition: f.condition, procurement_date: f.date || null, responsible: f.responsible, acquisition_value: +f.value || 0 })
+    const row = { name: f.name.trim(), category_id: +f.category_id, type_id: +f.type_id, brand: f.brand, model: f.model, unit: f.unit || 'Unit',
+      location_id: +f.location_id || null, department_id: +f.department_id || null, condition: f.condition, procurement_date: f.date || null, responsible: f.responsible, acquisition_value: +f.value || 0 }
+    const { error } = asset ? await supabase.from('assets').update(row).eq('id', asset.id) : await supabase.from('assets').insert({ ...row, qty_total: qty })
     setBusy(false)
-    error ? setErr('Gagal menyimpan: ' + error.message) : done('Aset berhasil ditambahkan')
+    error ? setErr('Gagal menyimpan: ' + error.message) : done(asset ? 'Aset berhasil diperbarui' : 'Aset berhasil ditambahkan')
   }
   const Sel = ({ k, label, opts }) => <label className="text-xs font-bold text-mute">{label}<select className="inp font-normal text-ink" value={f[k]} onChange={set(k)}><option value="">Pilih...</option>{opts.map(o => <option key={o.id || o} value={o.id || o}>{o.name || o}</option>)}</select></label>
   const Inp = ({ k, label, type = 'text' }) => <label className="text-xs font-bold text-mute">{label}<input className="inp font-normal text-ink" type={type} value={f[k]} onChange={set(k)} /></label>
   return (
-    <form onSubmit={submit}><h2 className="font-bold text-lg mb-3">Tambah Aset</h2>
+    <form onSubmit={submit}><h2 className="font-bold text-lg mb-3">{asset ? 'Edit Aset' : 'Tambah Aset'}</h2>
       <div className="grid sm:grid-cols-2 gap-3">
         <div className="sm:col-span-2"><Inp k="name" label="Nama barang *" /></div>
         <Sel k="category_id" label="Kategori *" opts={ref_.cats} /><Sel k="type_id" label="Jenis *" opts={ref_.types.filter(t => String(t.category_id) === f.category_id)} />
-        <Inp k="brand" label="Merek" /><Inp k="model" label="Model / spesifikasi" /><Inp k="qty" label="Quantity awal *" type="number" /><Inp k="unit" label="Satuan" />
+        <Inp k="brand" label="Merek" /><Inp k="model" label="Model / spesifikasi" />{!asset && <Inp k="qty" label="Quantity awal *" type="number" />}<Inp k="unit" label="Satuan" />
         <Sel k="location_id" label="Lokasi" opts={ref_.locs} /><Sel k="department_id" label="Departemen" opts={ref_.deps} />
         <Sel k="condition" label="Kondisi" opts={COND} /><Inp k="date" label="Tanggal pengadaan" type="date" /><Inp k="responsible" label="Penanggung jawab" /><Inp k="value" label="Nilai perolehan (Rp)" type="number" /></div>
       {err && <div className="text-bad text-sm mt-3">{err}</div>}
       <div className="flex justify-end mt-4"><button className="btn" disabled={busy}>{busy ? 'Menyimpan...' : 'Simpan'}</button></div></form>)
 }
-function StockForm({ a, done }) {
+export function StockForm({ a, done }) {
   const [type, setType] = useState('Tambah'), [amount, setAmount] = useState(1), [reason, setReason] = useState('')
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false)
   async function submit(e) {
@@ -91,6 +99,9 @@ function StockForm({ a, done }) {
     const n = Number(amount)
     if (!Number.isInteger(n) || n < 0) return setErr('Jumlah harus bilangan bulat valid.')
     if (!reason.trim()) return setErr('Alasan perubahan wajib diisi.')
+    const after = type === 'Tambah' ? a.qty_total + n : type === 'Kurang' ? a.qty_total - n : n
+    if (after < 0) return setErr(`Stok tidak mencukupi: saat ini tersisa ${a.qty_total} ${a.unit}.`)
+    if (after < a.qty_in_use) return setErr(`Hasil stok tidak boleh kurang dari jumlah yang sedang digunakan (${a.qty_in_use}).`)
     setBusy(true)
     const { error } = await supabase.rpc('apply_stock_movement', { p_asset: a.id, p_type: type, p_amount: n, p_reason: reason })
     setBusy(false)
