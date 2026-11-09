@@ -78,16 +78,16 @@ export function AddForm({ ref_, done, asset }) {
     setBusy(false)
     error ? setErr('Gagal menyimpan: ' + error.message) : done(asset ? 'Aset berhasil diperbarui' : 'Aset berhasil ditambahkan')
   }
-  const Sel = ({ k, label, opts }) => <label className="text-xs font-bold text-mute">{label}<select className="inp font-normal text-ink" value={f[k]} onChange={set(k)}><option value="">Pilih...</option>{opts.map(o => <option key={o.id || o} value={o.id || o}>{o.name || o}</option>)}</select></label>
-  const Inp = ({ k, label, type = 'text' }) => <label className="text-xs font-bold text-mute">{label}<input className="inp font-normal text-ink" type={type} value={f[k]} onChange={set(k)} /></label>
+  const sel = (k, label, opts) => <label className="text-xs font-bold text-mute">{label}<select className="inp font-normal text-ink" value={f[k]} onChange={set(k)}><option value="">Pilih...</option>{opts.map(o => <option key={o.id || o} value={o.id || o}>{o.name || o}</option>)}</select></label>
+  const inp = (k, label, type = 'text') => <label className="text-xs font-bold text-mute">{label}<input className="inp font-normal text-ink" type={type} value={f[k]} onChange={set(k)} /></label>
   return (
     <form onSubmit={submit}><h2 className="font-bold text-lg mb-3">{asset ? 'Edit Aset' : 'Tambah Aset'}</h2>
       <div className="grid sm:grid-cols-2 gap-3">
-        <div className="sm:col-span-2"><Inp k="name" label="Nama barang *" /></div>
-        <Sel k="category_id" label="Kategori *" opts={ref_.cats} /><Sel k="type_id" label="Jenis *" opts={ref_.types.filter(t => String(t.category_id) === f.category_id)} />
-        <Inp k="brand" label="Merek" /><Inp k="model" label="Model / spesifikasi" />{!asset && <Inp k="qty" label="Quantity awal *" type="number" />}<Inp k="unit" label="Satuan" />
-        <Sel k="location_id" label="Lokasi" opts={ref_.locs} /><Sel k="department_id" label="Departemen" opts={ref_.deps} />
-        <Sel k="condition" label="Kondisi" opts={COND} /><Inp k="date" label="Tanggal pengadaan" type="date" /><Inp k="responsible" label="Penanggung jawab" /><Inp k="value" label="Nilai perolehan (Rp)" type="number" /></div>
+        <div className="sm:col-span-2">{inp('name', 'Nama barang *')}</div>
+        {sel('category_id', 'Kategori *', ref_.cats)}{sel('type_id', 'Jenis *', ref_.types.filter(t => String(t.category_id) === f.category_id))}
+        {inp('brand', 'Merek')}{inp('model', 'Model / spesifikasi')}{!asset && inp('qty', 'Quantity awal *', 'number')}{inp('unit', 'Satuan')}
+        {sel('location_id', 'Lokasi', ref_.locs)}{sel('department_id', 'Departemen', ref_.deps)}
+        {sel('condition', 'Kondisi', COND)}{inp('date', 'Tanggal pengadaan', 'date')}{inp('responsible', 'Penanggung jawab')}{inp('value', 'Nilai perolehan (Rp)', 'number')}</div>
       {err && <div className="text-bad text-sm mt-3">{err}</div>}
       <div className="flex justify-end mt-4"><button className="btn" disabled={busy}>{busy ? 'Menyimpan...' : 'Simpan'}</button></div></form>)
 }
