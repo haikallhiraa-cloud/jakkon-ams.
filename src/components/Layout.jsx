@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { LayoutDashboard, Boxes, Tags, MapPin, ArrowLeftRight, ShieldCheck, Wrench, BarChart3, Users, KeyRound, Upload, LogOut, Menu } from 'lucide-react'
+import { LayoutDashboard, Boxes, Tags, MapPin, ArrowLeftRight, ScanLine, Printer, Wrench, BarChart3, Users, KeyRound, Upload, LogOut, Menu } from 'lucide-react'
 import { useAuth } from '../auth'
 import { supabase } from '../lib/supabase'
 const ROLE = { admin: 'Administrator', staff: 'Staff', viewer: 'Viewer' }
@@ -16,10 +16,11 @@ export default function Layout() {
           <NavLink to="/" end className={item}><LayoutDashboard size={18} />Dashboard</NavLink>
           <NavLink to="/assets" className={item}><Boxes size={18} />Semua Aset</NavLink>
           {canWrite && <NavLink to="/import" className={item}><Upload size={18} />Impor Data</NavLink>}
+          <NavLink to="/scan" className={item}><ScanLine size={18} />Scan Barang</NavLink>
+          {canWrite && <NavLink to="/labels" className={item}><Printer size={18} />Cetak Label</NavLink>}
           <NavLink to="/categories" className={item}><Tags size={18} />Kategori Aset</NavLink>
           <NavLink to="/locations" className={item}><MapPin size={18} />Lokasi Aset</NavLink>
           <NavLink to="/movements" className={item}><ArrowLeftRight size={18} />Riwayat Pergerakan</NavLink>
-          <NavLink to="/qc" className={item}><ShieldCheck size={18} />Quality Check</NavLink>
           <NavLink to="/maintenance" className={item}><Wrench size={18} />Maintenance</NavLink>
           <NavLink to="/reports" className={item}><BarChart3 size={18} />Reports</NavLink>
           {isAdmin && <NavLink to="/users" className={item}><Users size={18} />User Management</NavLink>}

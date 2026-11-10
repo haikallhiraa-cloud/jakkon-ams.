@@ -1,13 +1,9 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { exportCSV } from '../lib/export'
-const TYPES = ['Total aset', 'Per kategori', 'Quantity', 'Per lokasi', 'Kondisi aset', 'Quality Check', 'Maintenance', 'Perubahan stok', 'Aset rusak']
+const TYPES = ['Total aset', 'Per kategori', 'Quantity', 'Per lokasi', 'Kondisi aset', 'Maintenance', 'Perubahan stok', 'Aset rusak']
 async function build(t, from, to) {
   const inR = d => (!from && !to) || (d && (!from || d >= from) && (!to || d <= to))
-  if (t === 'Quality Check') {
-    const { data, error } = await supabase.from('quality_checks').select('*,assets(code,name),quality_check_items(passed)').order('checked_at', { ascending: false }); if (error) throw error
-    return data.filter(r => inR(r.checked_at)).map(r => ({ Tanggal: r.checked_at, Kode: r.assets?.code, Aset: r.assets?.name, Pemeriksa: r.inspector, Hasil: r.result, 'Checklist baik': `${r.quality_check_items.filter(i => i.passed).length}/${r.quality_check_items.length}`, Catatan: r.notes }))
-  }
   if (t === 'Maintenance') {
     const { data, error } = await supabase.from('maintenance').select('*,assets(code,name)').order('start_date', { ascending: false }); if (error) throw error
     return data.filter(r => inR(r.start_date)).map(r => ({ Mulai: r.start_date, Selesai: r.end_date, Kode: r.assets?.code, Aset: r.assets?.name, Kerusakan: r.damage, Tindakan: r.action, 'Biaya (Rp)': r.cost, Status: r.status }))

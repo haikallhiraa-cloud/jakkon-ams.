@@ -18,16 +18,16 @@ export default function Dashboard() {
   if (!rows) return <div className="text-mute">Memuat...</div>
   const sum = f => rows.reduce((s, a) => s + f(a), 0)
   const kpi = [['Total Aset', sum(a => a.qty_total)], ['Aset Tersedia', sum(a => a.qty_available)], ['Digunakan', sum(a => a.qty_in_use)],
-    ['Dalam Perawatan', sum(a => a.status === 'Dalam Perawatan' ? a.qty_total : 0)], ['Aset Rusak', sum(a => a.status === 'Rusak' ? a.qty_total : 0)], ['Perlu Quality Check', rows.filter(a => a.needs_qc).length]]
+    ['Dalam Perawatan', sum(a => a.status === 'Dalam Perawatan' ? a.qty_total : 0)], ['Aset Rusak', sum(a => a.status === 'Rusak' ? a.qty_total : 0)]]
   const byCat = Object.entries(rows.reduce((o, a) => { const c = a.asset_types?.categories?.name || '-'; o[c] = (o[c] || 0) + a.qty_total; return o }, {})).map(([name, value]) => ({ name, value }))
   const byCond = Object.entries(rows.reduce((o, a) => { o[a.condition] = (o[a.condition] || 0) + 1; return o }, {})).map(([name, value]) => ({ name, value }))
-  const attention = rows.filter(a => a.needs_qc || a.status !== 'Tersedia' || a.condition.startsWith('Rusak'))
+  const attention = rows.filter(a => a.status !== 'Tersedia' || a.condition.startsWith('Rusak'))
   return (
     <div className="space-y-4">
       <div className="rounded-2xl bg-gradient-to-r from-navy to-brand text-white p-6">
         <h1 className="text-2xl font-extrabold">Selamat Datang di JAKKON Asset Management</h1>
         <p className="opacity-90">Kelola aset perusahaan dengan lebih mudah, terstruktur, dan transparan.</p></div>
-      <div className="grid gap-4 grid-cols-2 lg:grid-cols-6">
+      <div className="grid gap-4 grid-cols-2 lg:grid-cols-5">
         {kpi.map(([l, v]) => <div key={l} className="card"><div className="text-sm text-mute font-semibold">{l}</div><div className="text-2xl font-extrabold">{v.toLocaleString('id-ID')}</div></div>)}</div>
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="card"><h2 className="font-bold mb-2">Distribusi per Kategori</h2>
@@ -39,7 +39,7 @@ export default function Dashboard() {
       </div>
       <div className="card overflow-x-auto"><h2 className="font-bold mb-2">Aset yang Membutuhkan Perhatian</h2>
         <table className="w-full text-sm"><thead><tr><th className="th">Kode</th><th className="th">Nama</th><th className="th">Status</th><th className="th">Catatan</th></tr></thead>
-          <tbody>{attention.map(a => <tr key={a.id}><td className="td">{a.code}</td><td className="td">{a.name}</td><td className="td">{a.status}</td><td className="td">{a.needs_qc ? 'Perlu Quality Check' : a.condition}</td></tr>)}
+          <tbody>{attention.map(a => <tr key={a.id}><td className="td">{a.code}</td><td className="td">{a.name}</td><td className="td">{a.status}</td><td className="td">{a.condition}</td></tr>)}
             {!attention.length && <tr><td className="td text-mute" colSpan={4}>Tidak ada aset yang perlu perhatian.</td></tr>}</tbody></table>
         <Link to="/assets" className="text-brand font-semibold text-sm inline-block mt-3">Lihat semua aset →</Link></div>
     </div>)

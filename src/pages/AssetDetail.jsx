@@ -4,13 +4,12 @@ import { ArrowLeft } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth'
 import { AddForm, StockForm } from './Assets'
-import { RB } from './QualityCheck'
-import QCDetail from '../components/QCDetail'
+import Barcode from '../components/Barcode'
 import { rp } from './Maintenance'
 const BADGE = { Tersedia: 'bg-green-50 text-ok', 'Dalam Perawatan': 'bg-amber-50 text-amber-700', Rusak: 'bg-red-50 text-bad' }
 export default function AssetDetail() {
   const { id } = useParams(), { canWrite } = useAuth()
-  const [a, setA] = useState(null), [moves, setMoves] = useState([]), [transfers, setTransfers] = useState([]), [qcs, setQcs] = useState([]), [photoUrl, setPhotoUrl] = useState(''), [uploading, setUploading] = useState(false), [mts, setMts] = useState([]), [ref, setRef] = useState({ cats: [], types: [], locs: [], deps: [] })
+  const [a, setA] = useState(null), [moves, setMoves] = useState([]), [transfers, setTransfers] = useState([]), [photoUrl, setPhotoUrl] = useState(''), [uploading, setUploading] = useState(false), [mts, setMts] = useState([]), [ref, setRef] = useState({ cats: [], types: [], locs: [], deps: [] })
   const [modal, setModal] = useState(null), [msg, setMsg] = useState(''), [err, setErr] = useState('')
   async function load() {
     const r = await supabase.from('assets').select('*,asset_types(name,categories(name)),locations(name),departments(name)').eq('id', id).is('deleted_at', null).maybeSingle()
@@ -18,14 +17,13 @@ export default function AssetDetail() {
     if (!r.data) return setErr('Aset tidak ditemukan.')
     setA(r.data)
     if (r.data.photo_path) { const u = await supabase.storage.from('asset-photos').createSignedUrl(r.data.photo_path, 3600); setPhotoUrl(u.data?.signedUrl || '') } else setPhotoUrl('')
-    const [m, c, t, l, d, tr, qc, mt] = await Promise.all([
+    const [m, c, t, l, d, tr, mt] = await Promise.all([
       supabase.from('stock_movements').select('*,profiles(full_name)').eq('asset_id', id).order('created_at', { ascending: false }),
       supabase.from('categories').select('*').order('name'), supabase.from('asset_types').select('*').order('name'),
       supabase.from('locations').select('*').order('name'), supabase.from('departments').select('*').order('name'),
       supabase.from('asset_transfers').select('*,from_loc:locations!asset_transfers_from_location_id_fkey(name),to_loc:locations!asset_transfers_to_location_id_fkey(name),profiles(full_name)').eq('asset_id', id).order('created_at', { ascending: false }),
-      supabase.from('quality_checks').select('*,quality_check_items(item,passed,photo_path)').eq('asset_id', id).order('checked_at', { ascending: false }),
       supabase.from('maintenance').select('*').eq('asset_id', id).order('created_at', { ascending: false })])
-    setMoves(m.data || []); setTransfers(tr.data || []); setQcs(qc.data || []); setMts(mt.data || []); setRef({ cats: c.data || [], types: t.data || [], locs: l.data || [], deps: d.data || [] })
+    setMoves(m.data || []); setTransfers(tr.data || []); setMts(mt.data || []); setRef({ cats: c.data || [], types: t.data || [], locs: l.data || [], deps: d.data || [] })
   }
   useEffect(() => { load() }, [id])
   const done = m => { setModal(null); setMsg(m); setTimeout(() => setMsg(''), 4000); load() }
@@ -61,6 +59,7 @@ export default function AssetDetail() {
           {canWrite && <label className="btn2 cursor-pointer">{uploading ? 'Mengunggah...' : 'Unggah foto'}<input type="file" accept="image/*" className="hidden" onChange={uploadPhoto} /></label>}</div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{info.map(([k, v]) => <div key={k}><div className="text-xs font-bold text-mute">{k}</div>
           {k === 'Status' ? <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${BADGE[v]}`}>{v}</span> : <div className="font-semibold">{v ?? '-'}{v === '' && '-'}</div>}</div>)}</div></div>
+      <div className="card flex flex-wrap items-center gap-4"><div><div className="text-xs font-bold text-mute mb-1">Barcode aset</div><Barcode value={a.code} /></div>{canWrite && <Link to={`/labels?ids=${a.id}`} className="btn2">Cetak Label</Link>}</div>
       <div className="card overflow-x-auto"><h2 className="font-bold mb-2">Riwayat Perubahan Stok</h2>
         <table className="w-full text-sm"><thead><tr>{['Tanggal', 'Jenis', 'Perubahan', 'Sebelum', 'Sesudah', 'Alasan', 'Oleh'].map(h => <th key={h} className="th">{h}</th>)}</tr></thead>
           <tbody>{moves.map(m => <tr key={m.id}><td className="td">{new Date(m.created_at).toLocaleString('id-ID')}</td><td className="td">{m.movement_type}</td>
@@ -70,10 +69,6 @@ export default function AssetDetail() {
         <table className="w-full text-sm"><thead><tr>{['Tanggal', 'Dari', 'Ke', 'Alasan', 'Oleh'].map(h => <th key={h} className="th">{h}</th>)}</tr></thead>
           <tbody>{transfers.map(r => <tr key={r.id}><td className="td">{new Date(r.created_at).toLocaleString('id-ID')}</td><td className="td">{r.from_loc?.name || '-'}</td><td className="td">{r.to_loc?.name}</td><td className="td whitespace-normal">{r.reason}</td><td className="td">{r.profiles?.full_name || '-'}</td></tr>)}
             {!transfers.length && <tr><td className="td text-mute" colSpan={5}>Belum ada perpindahan.</td></tr>}</tbody></table></div>
-      <div className="card overflow-x-auto"><h2 className="font-bold mb-2">Riwayat Quality Check</h2>
-        <table className="w-full text-sm"><thead><tr>{['Tanggal', 'Pemeriksa', 'Hasil', 'Checklist', 'Catatan'].map(h => <th key={h} className="th">{h}</th>)}</tr></thead>
-          <tbody>{qcs.map(q => <tr key={q.id}><td className="td">{q.checked_at}</td><td className="td">{q.inspector}</td><td className="td"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${RB[q.result]}`}>{q.result}</span></td><td className="td"><QCDetail items={q.quality_check_items} /></td><td className="td whitespace-normal">{q.notes}</td></tr>)}
-            {!qcs.length && <tr><td className="td text-mute" colSpan={5}>Belum ada pemeriksaan.</td></tr>}</tbody></table></div>
       <div className="card overflow-x-auto"><h2 className="font-bold mb-2">Riwayat Maintenance</h2>
         <table className="w-full text-sm"><thead><tr>{['Mulai', 'Selesai', 'Kerusakan', 'Tindakan', 'Biaya', 'Status'].map(h => <th key={h} className="th">{h}</th>)}</tr></thead>
           <tbody>{mts.map(m => <tr key={m.id}><td className="td">{m.start_date}</td><td className="td">{m.end_date || '-'}</td><td className="td whitespace-normal">{m.damage}</td><td className="td whitespace-normal">{m.action}</td><td className="td">{rp(m.cost)}</td><td className="td">{m.status}</td></tr>)}
