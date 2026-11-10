@@ -84,31 +84,55 @@ export default function Assets() {
       </div></div>}
     </div>)
 }
+async function ensure(table, list, name, extra = {}) {
+  const n = name.trim().replace(/\s+/g, ' ')
+  if (!n) return null
+  const hit = list.find(x => x.name.toLowerCase() === n.toLowerCase() && Object.entries(extra).every(([k, v]) => x[k] === v))
+  if (hit) return hit.id
+  const { data, error } = await supabase.from(table).insert({ name: n, ...extra }).select('id').single()
+  if (error) throw new Error(`Gagal menambah "${n}": ${error.message}`)
+  return data.id
+}
 export function AddForm({ ref_, done, asset }) {
-  const [f, setF] = useState(asset ? { name: asset.name, category_id: String(asset.category_id), type_id: String(asset.type_id), brand: asset.brand || '', model: asset.model || '', qty: asset.qty_total, unit: asset.unit, location_id: String(asset.location_id || ''), department_id: String(asset.department_id || ''), condition: asset.condition, date: asset.procurement_date || '', responsible: asset.responsible || '', value: asset.acquisition_value || 0 } : { name: '', category_id: '', type_id: '', brand: '', model: '', qty: 1, unit: 'Unit', location_id: '', department_id: '', condition: 'Baik', date: '', responsible: '', value: 0 })
+  const nm = (list, id) => list.find(x => x.id === id)?.name || ''
+  const [f, setF] = useState(asset ? { name: asset.name, category: nm(ref_.cats, asset.category_id), type: nm(ref_.types, asset.type_id), brand: asset.brand || '', model: asset.model || '', qty: asset.qty_total, unit: asset.unit, location: nm(ref_.locs, asset.location_id), department: nm(ref_.deps, asset.department_id), condition: asset.condition, date: asset.procurement_date || '', responsible: asset.responsible || '', value: asset.acquisition_value || 0 } : { name: '', category: '', type: '', brand: '', model: '', qty: 1, unit: 'Unit', location: '', department: '', condition: 'Baik', date: '', responsible: '', value: 0 })
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false)
-  const set = k => e => setF({ ...f, [k]: e.target.value, ...(k === 'category_id' ? { type_id: '' } : {}) })
+  const set = k => e => setF({ ...f, [k]: e.target.value })
+  const low = s => String(s).trim().toLowerCase()
   async function submit(e) {
     e.preventDefault(); setErr('')
     const qty = Number(f.qty)
-    if (!f.name.trim() || !f.type_id) return setErr('Nama barang, kategori, dan jenis wajib diisi.')
+    if (!f.name.trim() || !f.category.trim() || !f.type.trim()) return setErr('Nama barang, kategori, dan jenis wajib diisi.')
+    if ([f.category, f.type, f.location, f.department].some(x => x.trim().length > 80)) return setErr('Nama kategori, jenis, lokasi, dan departemen maksimal 80 karakter.')
     if (!asset && (!Number.isInteger(qty) || qty < 0)) return setErr('Quantity harus bilangan bulat, tidak boleh negatif.')
     setBusy(true)
-    const row = { name: f.name.trim(), category_id: +f.category_id, type_id: +f.type_id, brand: f.brand, model: f.model, unit: f.unit || 'Unit',
-      location_id: +f.location_id || null, department_id: +f.department_id || null, condition: f.condition, procurement_date: f.date || null, responsible: f.responsible, acquisition_value: +f.value || 0 }
-    const { error } = asset ? await supabase.from('assets').update(row).eq('id', asset.id) : await supabase.from('assets').insert({ ...row, qty_total: qty })
+    try {
+      const category_id = await ensure('categories', ref_.cats, f.category)
+      const type_id = await ensure('asset_types', ref_.types, f.type, { category_id })
+      const location_id = await ensure('locations', ref_.locs, f.location)
+      const department_id = await ensure('departments', ref_.deps, f.department)
+      const row = { name: f.name.trim(), category_id, type_id, brand: f.brand, model: f.model, unit: f.unit || 'Unit', location_id, department_id, condition: f.condition, procurement_date: f.date || null, responsible: f.responsible, acquisition_value: +f.value || 0 }
+      const { error } = asset ? await supabase.from('assets').update(row).eq('id', asset.id) : await supabase.from('assets').insert({ ...row, qty_total: qty })
+      if (error) throw new Error(error.message)
+      done(asset ? 'Aset berhasil diperbarui' : 'Aset berhasil ditambahkan')
+    } catch (x) { setErr(x.message) }
     setBusy(false)
-    error ? setErr('Gagal menyimpan: ' + error.message) : done(asset ? 'Aset berhasil diperbarui' : 'Aset berhasil ditambahkan')
   }
-  const sel = (k, label, opts) => <label className="text-xs font-bold text-mute">{label}<select className="inp font-normal text-ink" value={f[k]} onChange={set(k)}><option value="">Pilih...</option>{opts.map(o => <option key={o.id || o} value={o.id || o}>{o.name || o}</option>)}</select></label>
+  const combo = (k, label, opts) => {
+    const v = f[k].trim(), isNew = v && !opts.some(o => low(o) === low(v))
+    return <label className="text-xs font-bold text-mute">{label}<input className="inp font-normal text-ink" list={'dl-' + k} value={f[k]} onChange={set(k)} placeholder="Pilih atau ketik baru" autoComplete="off" /><datalist id={'dl-' + k}>{opts.map(o => <option key={o} value={o} />)}</datalist>{isNew && <span className="block font-normal text-ok mt-1">Baru, akan ditambahkan otomatis</span>}</label>
+  }
+  const sel = (k, label, opts) => <label className="text-xs font-bold text-mute">{label}<select className="inp font-normal text-ink" value={f[k]} onChange={set(k)}>{opts.map(o => <option key={o}>{o}</option>)}</select></label>
   const inp = (k, label, type = 'text') => <label className="text-xs font-bold text-mute">{label}<input className="inp font-normal text-ink" type={type} value={f[k]} onChange={set(k)} /></label>
+  const cat = ref_.cats.find(c => low(c.name) === low(f.category))
+  const typeOpts = cat ? ref_.types.filter(t => t.category_id === cat.id).map(t => t.name) : []
   return (
     <form onSubmit={submit}><h2 className="font-bold text-lg mb-3">{asset ? 'Edit Aset' : 'Tambah Aset'}</h2>
       <div className="grid sm:grid-cols-2 gap-3">
         <div className="sm:col-span-2">{inp('name', 'Nama barang *')}</div>
-        {sel('category_id', 'Kategori *', ref_.cats)}{sel('type_id', 'Jenis *', ref_.types.filter(t => String(t.category_id) === f.category_id))}
+        {combo('category', 'Kategori *', ref_.cats.map(c => c.name))}{combo('type', 'Jenis *', typeOpts)}
         {inp('brand', 'Merek')}{inp('model', 'Model / spesifikasi')}{!asset && inp('qty', 'Quantity awal *', 'number')}{inp('unit', 'Satuan')}
-        {sel('location_id', 'Lokasi', ref_.locs)}{sel('department_id', 'Departemen', ref_.deps)}
+        {combo('location', 'Lokasi', ref_.locs.map(l => l.name))}{combo('department', 'Departemen', ref_.deps.map(d => d.name))}
         {sel('condition', 'Kondisi', COND)}{inp('date', 'Tanggal pengadaan', 'date')}{inp('responsible', 'Penanggung jawab')}{inp('value', 'Nilai perolehan (Rp)', 'number')}</div>
       {err && <div className="text-bad text-sm mt-3">{err}</div>}
       <div className="flex justify-end mt-4"><button className="btn" disabled={busy}>{busy ? 'Menyimpan...' : 'Simpan'}</button></div></form>)

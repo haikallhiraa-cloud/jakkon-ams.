@@ -9,6 +9,7 @@ import Categories from './pages/Categories'
 import Locations from './pages/Locations'
 import Scan from './pages/Scan'
 import Labels from './pages/Labels'
+import Opname from './pages/Opname'
 import Maintenance from './pages/Maintenance'
 import Reports from './pages/Reports'
 import Users from './pages/Users'
@@ -24,6 +25,6 @@ export default function App() {
       <button className="btn2" onClick={signOut}>Keluar</button></div></div>)
   return (
     <Routes><Route element={<Layout />}>
-      <Route index element={<Dashboard />} /><Route path="assets" element={<Assets />} /><Route path="assets/:id" element={<AssetDetail />} /><Route path="categories" element={<Categories />} /><Route path="locations" element={<Locations />} /><Route path="scan" element={<Scan />} /><Route path="labels" element={<Labels />} /><Route path="maintenance" element={<Maintenance />} /><Route path="reports" element={<Reports />} /><Route path="users" element={<Users />} /><Route path="import" element={<ImportAssets />} />
+      <Route index element={<Dashboard />} /><Route path="assets" element={<Assets />} /><Route path="assets/:id" element={<AssetDetail />} /><Route path="categories" element={<Categories />} /><Route path="locations" element={<Locations />} /><Route path="scan" element={<Scan />} /><Route path="labels" element={<Labels />} /><Route path="opname" element={<Opname />} /><Route path="maintenance" element={<Maintenance />} /><Route path="reports" element={<Reports />} /><Route path="users" element={<Users />} /><Route path="import" element={<ImportAssets />} />
       <Route path="*" element={<Navigate to="/" replace />} /></Route></Routes>)
 }
