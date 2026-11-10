@@ -42,32 +42,56 @@ const toNum = v => {
   s = /^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s.replace(',', '.')
   return Number(s)
 }
+const norm = v => String(v ?? '').trim().replace(/\s+/g, ' ')
 export function buildRows(raw, ref, existing) {
   const head = (raw[0] || []).map(h => String(h ?? '').trim().toLowerCase()), idx = {}
   for (const [k, al] of Object.entries(ALIAS)) idx[k] = head.findIndex(h => al.includes(h))
   const miss = Object.entries(REQ).filter(([k]) => idx[k] < 0).map(([, l]) => l)
   if (miss.length) throw new Error('Kolom wajib tidak ditemukan: ' + miss.join(', ') + '. Gunakan template yang disediakan.')
-  const lc = s => String(s ?? '').trim().toLowerCase(), by = (list, v) => list.find(x => lc(x.name) === lc(v))
+  const lc = s => String(s ?? '').trim().toLowerCase()
+  const canon = (list, v) => { const n = norm(v); return list.find(x => lc(x.name) === lc(n))?.name || n }
   const seen = new Set(existing.map(a => [lc(a.name), lc(a.brand), lc(a.model)].join('|'))), out = []
   raw.slice(1).forEach((r, i) => {
     if (!r || r.every(c => c == null || String(c).trim() === '')) return
     const c = k => idx[k] < 0 ? '' : (r[idx[k]] instanceof Date ? r[idx[k]] : String(r[idx[k]] ?? '').trim()), errors = []
-    const name = c('name'), cat = by(ref.cats, c('category')), type = cat && ref.types.find(t => t.category_id === cat.id && lc(t.name) === lc(c('type')))
-    const loc = c('location') ? by(ref.locs, c('location')) : null, dep = c('department') ? by(ref.deps, c('department')) : null
+    const name = norm(c('name')), category = canon(ref.cats, c('category')), catObj = ref.cats.find(x => x.name === category)
+    const type0 = norm(c('type')), typeObj = catObj && ref.types.find(t => t.category_id === catObj.id && lc(t.name) === lc(type0)), type = typeObj?.name || type0
+    const location = canon(ref.locs, c('location')), department = canon(ref.deps, c('department'))
     const qty = toNum(r[idx.qty]), cond = c('condition') || 'Baik', date = toDate(idx.date < 0 ? null : r[idx.date]), val = c('value') === '' ? 0 : toNum(c('value'))
     if (!name) errors.push('Nama barang kosong')
-    if (!cat) errors.push(`Kategori "${c('category')}" tidak ada`); else if (!type) errors.push(`Jenis "${c('type')}" tidak ada di kategori ${cat.name}`)
+    if (!category) errors.push('Kategori kosong')
+    if (!type) errors.push('Jenis kosong')
+    if ([category, type, location, department].some(x => x.length > 80)) errors.push('Nama kategori, jenis, lokasi, atau departemen lebih dari 80 karakter')
     if (!Number.isInteger(qty) || qty < 0) errors.push('Quantity harus bilangan bulat 0 atau lebih')
-    if (c('location') && !loc) errors.push(`Lokasi "${c('location')}" tidak ada`)
-    if (c('department') && !dep) errors.push(`Departemen "${c('department')}" tidak ada`)
     if (!COND.some(x => lc(x) === lc(cond))) errors.push(`Kondisi "${cond}" tidak valid`)
     if (date === undefined) errors.push('Format tanggal tidak dikenali (pakai dd/mm/yyyy atau yyyy-mm-dd)')
     if (!(val >= 0)) errors.push('Nilai perolehan tidak valid')
+    const isNew = { cat: !!category && !catObj, type: !!type && !typeObj, loc: !!location && !ref.locs.some(x => x.name === location), dep: !!department && !ref.deps.some(x => x.name === department) }
     const key = [lc(name), lc(c('brand')), lc(c('model'))].join('|'), dup = !errors.length && seen.has(key)
     if (!errors.length) seen.add(key)
-    out.push({ line: i + 2, name, cat: cat?.name || c('category'), type: c('type'), qty, errors, dup,
-      payload: errors.length ? null : { name, category_id: cat.id, type_id: type.id, brand: c('brand'), model: c('model'), qty_total: qty, unit: c('unit') || 'Unit',
-        location_id: loc?.id ?? null, department_id: dep?.id ?? null, condition: COND.find(x => lc(x) === lc(cond)), procurement_date: date, responsible: c('pic'), acquisition_value: val } })
+    out.push({ line: i + 2, name, cat: category, type, qty, errors, dup, isNew,
+      news: [isNew.cat && 'kategori', isNew.type && 'jenis', isNew.loc && 'lokasi', isNew.dep && 'departemen'].filter(Boolean),
+      names: { category, type, location, department },
+      base: errors.length ? null : { name, brand: c('brand'), model: c('model'), qty_total: qty, unit: c('unit') || 'Unit', condition: COND.find(x => lc(x) === lc(cond)), procurement_date: date, responsible: c('pic'), acquisition_value: val } })
   })
   return out
+}
+// Membuat kategori, jenis, lokasi, dan departemen yang belum ada, lalu mengisi payload tiap baris.
+export async function createMissing(supabase, rows, ref) {
+  const lc = s => String(s ?? '').trim().toLowerCase()
+  const cats = new Map(ref.cats.map(c => [lc(c.name), c.id])), locs = new Map(ref.locs.map(c => [lc(c.name), c.id])), deps = new Map(ref.deps.map(c => [lc(c.name), c.id]))
+  const types = new Map(ref.types.map(t => [t.category_id + '|' + lc(t.name), t.id]))
+  const mk = async (table, map, name, key, extra = {}) => {
+    if (!name) return null
+    if (map.has(key)) return map.get(key)
+    const { data, error } = await supabase.from(table).insert({ name, ...extra }).select('id').single()
+    if (error) throw new Error(`Gagal menambah "${name}": ${error.message}`)
+    map.set(key, data.id); return data.id
+  }
+  for (const r of rows) {
+    const n = r.names, category_id = await mk('categories', cats, n.category, lc(n.category))
+    const type_id = await mk('asset_types', types, n.type, category_id + '|' + lc(n.type), { category_id })
+    const location_id = await mk('locations', locs, n.location, lc(n.location)), department_id = await mk('departments', deps, n.department, lc(n.department))
+    r.payload = { ...r.base, category_id, type_id, location_id, department_id }
+  }
 }
