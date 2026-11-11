@@ -50,7 +50,7 @@ export function buildRows(raw, ref, existing) {
   if (miss.length) throw new Error('Kolom wajib tidak ditemukan: ' + miss.join(', ') + '. Gunakan template yang disediakan.')
   const lc = s => String(s ?? '').trim().toLowerCase()
   const canon = (list, v) => { const n = norm(v); return list.find(x => lc(x.name) === lc(n))?.name || n }
-  const seen = new Set(existing.map(a => [lc(a.name), lc(a.brand), lc(a.model)].join('|'))), out = []
+  const seen = new Set(existing.map(a => [lc(a.name), lc(a.brand), lc(a.model), lc(a.locations?.name)].join('|'))), out = []
   raw.slice(1).forEach((r, i) => {
     if (!r || r.every(c => c == null || String(c).trim() === '')) return
     const c = k => idx[k] < 0 ? '' : (r[idx[k]] instanceof Date ? r[idx[k]] : String(r[idx[k]] ?? '').trim()), errors = []
@@ -67,7 +67,7 @@ export function buildRows(raw, ref, existing) {
     if (date === undefined) errors.push('Format tanggal tidak dikenali (pakai dd/mm/yyyy atau yyyy-mm-dd)')
     if (!(val >= 0)) errors.push('Nilai perolehan tidak valid')
     const isNew = { cat: !!category && !catObj, type: !!type && !typeObj, loc: !!location && !ref.locs.some(x => x.name === location), dep: !!department && !ref.deps.some(x => x.name === department) }
-    const key = [lc(name), lc(c('brand')), lc(c('model'))].join('|'), dup = !errors.length && seen.has(key)
+    const key = [lc(name), lc(c('brand')), lc(c('model')), lc(location)].join('|'), dup = !errors.length && seen.has(key)
     if (!errors.length) seen.add(key)
     out.push({ line: i + 2, name, cat: category, type, qty, errors, dup, isNew,
       news: [isNew.cat && 'kategori', isNew.type && 'jenis', isNew.loc && 'lokasi', isNew.dep && 'departemen'].filter(Boolean),

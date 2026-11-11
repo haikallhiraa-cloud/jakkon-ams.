@@ -10,7 +10,7 @@ export default function ImportAssets() {
   const [ref, setRef] = useState(null), [existing, setExisting] = useState([]), [rows, setRows] = useState(null), [fname, setFname] = useState('')
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false), [done, setDone] = useState(null)
   async function loadRef() {
-    const [c, t, l, d, a] = await Promise.all(['categories', 'asset_types', 'locations', 'departments'].map(n => supabase.from(n).select('*').order('name')).concat(supabase.from('assets').select('name,brand,model').is('deleted_at', null)))
+    const [c, t, l, d, a] = await Promise.all(['categories', 'asset_types', 'locations', 'departments'].map(n => supabase.from(n).select('*').order('name')).concat(supabase.from('assets').select('name,brand,model,locations(name)').is('deleted_at', null)))
     const e = [c, t, l, d, a].find(x => x.error); if (e) return setErr(e.error.message)
     setRef({ cats: c.data, types: t.data, locs: l.data, deps: d.data }); setExisting(a.data)
   }
