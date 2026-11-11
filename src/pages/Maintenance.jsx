@@ -39,6 +39,16 @@ export default function Maintenance() {
 function MForm({ assets, m, done }) {
   const [f, setF] = useState({ asset_id: m ? String(m.asset_id) : '', damage: m?.damage || '', action: m?.action || '', cost: m?.cost ?? 0, start_date: m?.start_date || new Date().toISOString().slice(0, 10) })
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false)
+  const { isAdmin } = useAuth()
+  async function remove() {
+    if (!window.confirm('Hapus data maintenance ini? Data yang dihapus tidak bisa dikembalikan.')) return
+    setBusy(true); setErr('')
+    const { data, error } = await supabase.from('maintenance').delete().eq('id', m.id).select('id')
+    setBusy(false)
+    if (error) return setErr(error.message)
+    if (!data?.length) return setErr('Data tidak terhapus. Pastikan Anda Administrator dan SQL izin hapus sudah dijalankan di Supabase.')
+    done('Data maintenance dihapus')
+  }
   async function submit(e) {
     e.preventDefault(); setErr('')
     if (!f.asset_id) return setErr('Pilih aset.')
@@ -59,5 +69,5 @@ function MForm({ assets, m, done }) {
       <div className="grid grid-cols-2 gap-3"><label className={L}>Biaya (Rp)<input className={I} type="number" min="0" value={f.cost} onChange={e => setF({ ...f, cost: e.target.value })} /></label>
         <label className={L}>Tanggal mulai<input className={I} type="date" value={f.start_date} onChange={e => setF({ ...f, start_date: e.target.value })} /></label></div>
       {err && <div className="text-bad text-sm">{err}</div>}
-      <div className="flex justify-end mt-2"><button className="btn" disabled={busy}>{busy ? 'Menyimpan...' : 'Simpan'}</button></div></form>)
+      <div className="flex justify-between mt-2">{m && isAdmin ? <button type="button" className="btn2 !text-bad" disabled={busy} onClick={remove}>Hapus</button> : <span />}<button className="btn" disabled={busy}>{busy ? 'Menyimpan...' : 'Simpan'}</button></div></form>)
 }
