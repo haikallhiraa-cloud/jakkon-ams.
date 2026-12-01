@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, Search, X } from 'lucide-react'
+import { ImageOff, Plus, Search, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth'
 import { exportXLSX } from '../lib/xlsx'
+import { photoUrls } from '../lib/photos'
+import { PhotoManager } from '../components/AssetPhoto'
 const COND = ['Baik', 'Cukup', 'Rusak Ringan', 'Rusak Berat'], PS = 10
 const BADGE = { Tersedia: 'bg-green-50 text-ok', 'Dalam Perawatan': 'bg-amber-50 text-amber-700', Rusak: 'bg-red-50 text-bad' }
 export default function Assets() {
   const { canWrite, isAdmin } = useAuth()
   const [rows, setRows] = useState([]), [ref, setRef] = useState({ cats: [], types: [], locs: [], deps: [] })
   const [q, setQ] = useState(''), [cat, setCat] = useState(''), [page, setPage] = useState(1)
-  const [loc, setLoc] = useState(''), [cond, setCond] = useState(''), [st, setSt] = useState(''), [sort, setSort] = useState({ k: 'code', d: 1 })
+  const [loc, setLoc] = useState(''), [cond, setCond] = useState(''), [st, setSt] = useState(''), [ph, setPh] = useState(''), [urls, setUrls] = useState({}), [sort, setSort] = useState({ k: 'code', d: 1 })
   const [modal, setModal] = useState(null), [msg, setMsg] = useState(null), [sel, setSel] = useState(new Set())
   const flash = (t, e) => { setMsg({ t, e }); setTimeout(() => setMsg(null), 4000) }
   async function load() {
@@ -23,10 +25,14 @@ export default function Assets() {
   }
   useEffect(() => { load() }, [])
   const val = (a, k) => k === 'cat' ? a.asset_types?.categories?.name : k === 'type' ? a.asset_types?.name : k === 'loc' ? a.locations?.name : a[k]
-  const list = useMemo(() => rows.filter(a => (!cat || String(a.category_id) === cat) && (!loc || String(a.location_id) === loc) && (!cond || a.condition === cond) && (!st || a.status === st) &&
+  const list = useMemo(() => rows.filter(a => (!cat || String(a.category_id) === cat) && (!loc || String(a.location_id) === loc) && (!cond || a.condition === cond) && (!st || a.status === st) && (!ph || (ph === 'ada') === !!a.photo_path) &&
     (a.code + a.name + (a.brand || '') + (a.model || '')).toLowerCase().includes(q.toLowerCase()))
-    .sort((x, y) => { const u = val(x, sort.k) ?? '', v = val(y, sort.k) ?? ''; return (u > v ? 1 : u < v ? -1 : 0) * sort.d }), [rows, q, cat, loc, cond, st, sort])
+    .sort((x, y) => { const u = val(x, sort.k) ?? '', v = val(y, sort.k) ?? ''; return (u > v ? 1 : u < v ? -1 : 0) * sort.d }), [rows, q, cat, loc, cond, st, ph, sort])
   const pages = Math.max(1, Math.ceil(list.length / PS)), view = list.slice((page - 1) * PS, page * PS)
+  const viewA = modal?.type === 'view' && rows.find(r => r.id === modal.id)
+  const photoKey = [...view, viewA].map(a => a?.photo_path).filter(Boolean).join('|')
+  useEffect(() => { if (photoKey) photoUrls(photoKey.split('|')).then(u => setUrls(o => ({ ...o, ...u }))) }, [photoKey])
+  const open = a => setModal({ type: 'view', id: a.id })
   const asRows = () => list.map(a => ({ Kode: a.code, 'Nama Barang': a.name, Kategori: a.asset_types?.categories?.name, Jenis: a.asset_types?.name, Merek: a.brand, Model: a.model, Quantity: a.qty_total, Satuan: a.unit, Tersedia: a.qty_available, Lokasi: a.locations?.name, Departemen: a.departments?.name, Kondisi: a.condition, Status: a.status, 'Tanggal Pengadaan': a.procurement_date, 'Penanggung Jawab': a.responsible }))
   const selIds = list.filter(a => sel.has(a.id)).map(a => a.id)
   const allSel = list.length > 0 && selIds.length === list.length
@@ -59,6 +65,7 @@ export default function Assets() {
         <select className="inp w-auto" value={loc} onChange={e => { setLoc(e.target.value); setPage(1) }}><option value="">Semua lokasi</option>{ref.locs.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select>
         <select className="inp w-auto" value={cond} onChange={e => { setCond(e.target.value); setPage(1) }}><option value="">Semua kondisi</option>{COND.map(c => <option key={c}>{c}</option>)}</select>
         <select className="inp w-auto" value={st} onChange={e => { setSt(e.target.value); setPage(1) }}><option value="">Semua status</option>{['Tersedia', 'Dalam Perawatan', 'Rusak'].map(c => <option key={c}>{c}</option>)}</select>
+        <select className="inp w-auto" value={ph} onChange={e => { setPh(e.target.value); setPage(1) }}><option value="">Semua foto</option><option value="ada">Ada foto</option><option value="belum">Belum ada foto</option></select>
         {canWrite && <button className="btn flex items-center gap-2" onClick={() => setModal({ type: 'add' })}><Plus size={16} />Tambah Aset</button>}
         <button className="btn2" onClick={() => exportXLSX(asRows(), 'aset') || flash('Tidak ada data untuk diexport.', true)}>Export Excel</button>
         <button className="btn2" onClick={() => window.print()}>Export PDF</button>
@@ -67,18 +74,27 @@ export default function Assets() {
       </div>
       {msg && <div className={`mb-3 px-4 py-2 rounded-xl text-white font-semibold ${msg.e ? 'bg-bad' : 'bg-ok'}`}>{msg.t}</div>}
       <div className="card p-0 overflow-x-auto"><table className="w-full text-sm">
-        <thead><tr>{isAdmin && <th className="th"><input type="checkbox" checked={allSel} onChange={toggleAll} aria-label="Pilih semua" /></th>}{[['code', 'Kode'], ['name', 'Nama Barang'], ['cat', 'Kategori'], ['type', 'Jenis'], ['brand', 'Merek'], ['qty_total', 'Total'], ['qty_available', 'Tersedia'], ['loc', 'Lokasi'], ['condition', 'Kondisi'], ['status', 'Status']].map(([k, h]) => <th key={k} className="th cursor-pointer select-none" onClick={() => setSort({ k, d: sort.k === k ? -sort.d : 1 })}>{h}{sort.k === k ? (sort.d > 0 ? ' ↑' : ' ↓') : ''}</th>)}<th className="th">Aksi</th></tr></thead>
+        <thead><tr>{isAdmin && <th className="th"><input type="checkbox" checked={allSel} onChange={toggleAll} aria-label="Pilih semua" /></th>}<th className="th">Foto</th>{[['code', 'Kode'], ['name', 'Nama Barang'], ['cat', 'Kategori'], ['type', 'Jenis'], ['brand', 'Merek'], ['qty_total', 'Total'], ['qty_available', 'Tersedia'], ['loc', 'Lokasi'], ['condition', 'Kondisi'], ['status', 'Status']].map(([k, h]) => <th key={k} className="th cursor-pointer select-none" onClick={() => setSort({ k, d: sort.k === k ? -sort.d : 1 })}>{h}{sort.k === k ? (sort.d > 0 ? ' ↑' : ' ↓') : ''}</th>)}<th className="th">Aksi</th></tr></thead>
         <tbody>{view.map(a => <tr key={a.id}>{isAdmin && <td className="td"><input type="checkbox" checked={sel.has(a.id)} onChange={() => toggle(a.id)} aria-label={`Pilih ${a.name}`} /></td>}
-          <td className="td"><Link to={`/assets/${a.id}`} className="text-brand font-semibold">{a.code}</Link></td><td className="td font-semibold">{a.name}</td><td className="td">{a.asset_types?.categories?.name}</td><td className="td">{a.asset_types?.name}</td>
+          <td className="td !py-2"><button onClick={() => open(a)} className="block h-11 w-11 rounded-lg overflow-hidden border border-line bg-soft" title="Lihat foto" aria-label={`Lihat foto ${a.name}`}>
+            {a.photo_path && urls[a.photo_path] ? <img src={urls[a.photo_path]} alt="" loading="lazy" className="h-full w-full object-cover" /> : <ImageOff size={16} className="m-auto text-mute" />}</button></td>
+          <td className="td"><Link to={`/assets/${a.id}`} className="text-brand font-semibold">{a.code}</Link></td><td className="td font-semibold"><button className="font-semibold text-left hover:text-brand hover:underline" onClick={() => open(a)}>{a.name}</button></td><td className="td">{a.asset_types?.categories?.name}</td><td className="td">{a.asset_types?.name}</td>
           <td className="td">{a.brand}</td><td className="td">{a.qty_total} {a.unit}</td><td className="td">{a.qty_available}</td><td className="td">{a.locations?.name}</td>
           <td className="td">{a.condition}</td><td className="td"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${BADGE[a.status]}`}>{a.status}</span></td>
           <td className="td space-x-2">{canWrite && <button className="btn2 !py-1 !px-3 text-xs" onClick={() => setModal({ type: 'edit', a })}>Edit</button>}{canWrite && <button className="btn2 !py-1 !px-3 text-xs" onClick={() => setModal({ type: 'stock', a })}>Stok</button>}
             {isAdmin && <button className="btn2 !py-1 !px-3 text-xs !text-bad" onClick={() => del(a)}>Hapus</button>}</td></tr>)}
-          {!view.length && <tr><td className="td text-mute" colSpan={11}>Belum ada aset yang cocok.</td></tr>}</tbody></table></div>
+          {!view.length && <tr><td className="td text-mute" colSpan={12}>Belum ada aset yang cocok.</td></tr>}</tbody></table></div>
       <div className="flex justify-end items-center gap-2 mt-3 text-sm text-mute">{list.length} aset · Halaman {page}/{pages}
         <button className="btn2 !py-1" disabled={page < 2} onClick={() => setPage(page - 1)}>Sebelumnya</button>
         <button className="btn2 !py-1" disabled={page >= pages} onClick={() => setPage(page + 1)}>Berikutnya</button></div>
-      {modal && <div className="fixed inset-0 bg-black/40 grid place-items-center p-4 z-50"><div className="bg-white rounded-2xl p-5 w-full max-w-xl max-h-[92vh] overflow-auto">
+      {viewA && <div className="fixed inset-0 bg-black/40 grid place-items-center p-4 z-50" onClick={e => e.target === e.currentTarget && setModal(null)}><div className="bg-white rounded-2xl p-5 w-full max-w-2xl max-h-[92vh] overflow-auto">
+        <div className="flex items-start justify-between gap-3 mb-3"><div><div className="text-xs font-bold text-brand">{viewA.code}</div><h2 className="font-extrabold text-lg">{viewA.name}</h2></div>
+          <button onClick={() => setModal(null)} aria-label="Tutup"><X size={20} /></button></div>
+        <PhotoManager asset={viewA} url={urls[viewA.photo_path]} canWrite={canWrite} className="h-72 w-full" onChange={(m, e) => { flash(m, e); load() }} />
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-4 text-sm">{[['Kategori', viewA.asset_types?.categories?.name], ['Jenis', viewA.asset_types?.name], ['Merek', viewA.brand], ['Quantity', `${viewA.qty_total} ${viewA.unit}`], ['Tersedia', viewA.qty_available], ['Lokasi', viewA.locations?.name], ['Kondisi', viewA.condition], ['Status', viewA.status], ['Penanggung jawab', viewA.responsible]].map(([k, v]) =>
+          <div key={k}><div className="text-xs font-bold text-mute">{k}</div><div className="font-semibold">{v || v === 0 ? v : '-'}</div></div>)}</div>
+        <div className="flex justify-end mt-4"><Link to={`/assets/${viewA.id}`} className="btn">Lihat detail lengkap</Link></div></div></div>}
+      {modal && modal.type !== 'view' && <div className="fixed inset-0 bg-black/40 grid place-items-center p-4 z-50"><div className="bg-white rounded-2xl p-5 w-full max-w-xl max-h-[92vh] overflow-auto">
         <button className="float-right" onClick={() => setModal(null)} aria-label="Tutup"><X size={18} /></button>
         {modal.type === 'stock' ? <StockForm a={modal.a} done={m => { setModal(null); flash(m); load() }} /> : <AddForm ref_={ref} asset={modal.a} done={m => { setModal(null); flash(m); load() }} />}
       </div></div>}

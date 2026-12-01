@@ -6,17 +6,19 @@ import { useAuth } from '../auth'
 import { AddForm, StockForm } from './Assets'
 import Barcode from '../components/Barcode'
 import { rp } from './Maintenance'
+import { photoUrls } from '../lib/photos'
+import { PhotoManager } from '../components/AssetPhoto'
 const BADGE = { Tersedia: 'bg-green-50 text-ok', 'Dalam Perawatan': 'bg-amber-50 text-amber-700', Rusak: 'bg-red-50 text-bad' }
 export default function AssetDetail() {
   const { id } = useParams(), { canWrite } = useAuth()
-  const [a, setA] = useState(null), [moves, setMoves] = useState([]), [transfers, setTransfers] = useState([]), [photoUrl, setPhotoUrl] = useState(''), [uploading, setUploading] = useState(false), [mts, setMts] = useState([]), [ref, setRef] = useState({ cats: [], types: [], locs: [], deps: [] })
+  const [a, setA] = useState(null), [moves, setMoves] = useState([]), [transfers, setTransfers] = useState([]), [photoUrl, setPhotoUrl] = useState(''), [mts, setMts] = useState([]), [ref, setRef] = useState({ cats: [], types: [], locs: [], deps: [] })
   const [modal, setModal] = useState(null), [msg, setMsg] = useState(''), [err, setErr] = useState('')
   async function load() {
     const r = await supabase.from('assets').select('*,asset_types(name,categories(name)),locations(name),departments(name)').eq('id', id).is('deleted_at', null).maybeSingle()
     if (r.error) return setErr(r.error.message)
     if (!r.data) return setErr('Aset tidak ditemukan.')
     setA(r.data)
-    if (r.data.photo_path) { const u = await supabase.storage.from('asset-photos').createSignedUrl(r.data.photo_path, 3600); setPhotoUrl(u.data?.signedUrl || '') } else setPhotoUrl('')
+    setPhotoUrl(r.data.photo_path ? (await photoUrls([r.data.photo_path]))[r.data.photo_path] || '' : '')
     const [m, c, t, l, d, tr, mt] = await Promise.all([
       supabase.from('stock_movements').select('*,profiles(full_name)').eq('asset_id', id).order('created_at', { ascending: false }),
       supabase.from('categories').select('*').order('name'), supabase.from('asset_types').select('*').order('name'),
@@ -30,18 +32,6 @@ export default function AssetDetail() {
   if (err) return <div className="card text-bad">{err} <Link to="/assets" className="text-brand font-semibold">Kembali</Link></div>
   if (!a) return <div className="text-mute">Memuat...</div>
   const flashMsg = t => { setMsg(t); setTimeout(() => setMsg(''), 4000) }
-  async function uploadPhoto(e) {
-    const f = e.target.files?.[0]; e.target.value = ''
-    if (!f) return
-    if (!f.type.startsWith('image/')) return flashMsg('File harus berupa gambar.')
-    if (f.size > 5 * 1024 * 1024) return flashMsg('Ukuran foto maksimal 5 MB.')
-    setUploading(true)
-    const path = `${a.id}/${Date.now()}-${f.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`
-    const up = await supabase.storage.from('asset-photos').upload(path, f)
-    if (up.error) { setUploading(false); return flashMsg('Gagal mengunggah: ' + up.error.message) }
-    const { error } = await supabase.from('assets').update({ photo_path: path }).eq('id', a.id)
-    setUploading(false); error ? flashMsg('Gagal menyimpan foto: ' + error.message) : done('Foto berhasil diunggah')
-  }
   const info = [['Kode', a.code], ['Kategori', a.asset_types?.categories?.name], ['Jenis', a.asset_types?.name], ['Merek', a.brand], ['Model / spesifikasi', a.model],
     ['Quantity total', `${a.qty_total} ${a.unit}`], ['Sedang digunakan', a.qty_in_use], ['Tersedia', a.qty_available], ['Lokasi', a.locations?.name], ['Departemen', a.departments?.name],
     ['Kondisi', a.condition], ['Status', a.status], ['Tanggal pengadaan', a.procurement_date], ['Nilai perolehan', a.acquisition_value != null ? 'Rp ' + Number(a.acquisition_value).toLocaleString('id-ID') : ''], ['Penanggung jawab', a.responsible]]
@@ -55,8 +45,7 @@ export default function AssetDetail() {
       </div>
       {msg && <div className={`px-4 py-2 rounded-xl text-white font-semibold ${/^(Gagal|File|Ukuran)/.test(msg) ? 'bg-bad' : 'bg-ok'}`}>{msg}</div>}
       <div className="card"><h1 className="text-xl font-extrabold mb-4">{a.name}</h1>
-        <div className="mb-4 flex flex-wrap items-center gap-4">{photoUrl ? <img src={photoUrl} alt={a.name} className="h-40 rounded-xl border border-line object-cover" /> : <div className="h-40 w-40 rounded-xl bg-soft grid place-items-center text-mute text-xs">Belum ada foto</div>}
-          {canWrite && <label className="btn2 cursor-pointer">{uploading ? 'Mengunggah...' : 'Unggah foto'}<input type="file" accept="image/*" className="hidden" onChange={uploadPhoto} /></label>}</div>
+        <div className="mb-4 max-w-md"><PhotoManager asset={a} url={photoUrl} canWrite={canWrite} className="h-64 w-full" onChange={(m, e) => e ? flashMsg(m) : done(m)} /></div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{info.map(([k, v]) => <div key={k}><div className="text-xs font-bold text-mute">{k}</div>
           {k === 'Status' ? <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${BADGE[v]}`}>{v}</span> : <div className="font-semibold">{v ?? '-'}{v === '' && '-'}</div>}</div>)}</div></div>
       <div className="card flex flex-wrap items-center gap-4"><div><div className="text-xs font-bold text-mute mb-1">Barcode aset</div><Barcode value={a.code} /></div>{canWrite && <Link to={`/labels?ids=${a.id}`} className="btn2">Cetak Label</Link>}</div>
