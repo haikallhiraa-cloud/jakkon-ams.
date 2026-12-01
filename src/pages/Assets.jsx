@@ -4,13 +4,13 @@ import { ImageOff, Plus, Search, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth'
 import { exportXLSX } from '../lib/xlsx'
-import { photoUrls } from '../lib/photos'
+import { photoUrls, thumbUrls } from '../lib/photos'
 import { PhotoManager } from '../components/AssetPhoto'
 const COND = ['Baik', 'Cukup', 'Rusak Ringan', 'Rusak Berat'], PS = 10
 const BADGE = { Tersedia: 'bg-green-50 text-ok', 'Dalam Perawatan': 'bg-amber-50 text-amber-700', Rusak: 'bg-red-50 text-bad' }
 export default function Assets() {
   const { canWrite, isAdmin } = useAuth()
-  const [rows, setRows] = useState([]), [ref, setRef] = useState({ cats: [], types: [], locs: [], deps: [] })
+  const [rows, setRows] = useState([]), [thumbs, setThumbs] = useState({}), [ref, setRef] = useState({ cats: [], types: [], locs: [], deps: [] })
   const [q, setQ] = useState(''), [cat, setCat] = useState(''), [page, setPage] = useState(1)
   const [loc, setLoc] = useState(''), [cond, setCond] = useState(''), [st, setSt] = useState(''), [ph, setPh] = useState(''), [urls, setUrls] = useState({}), [sort, setSort] = useState({ k: 'code', d: 1 })
   const [modal, setModal] = useState(null), [msg, setMsg] = useState(null), [sel, setSel] = useState(new Set())
@@ -30,8 +30,9 @@ export default function Assets() {
     .sort((x, y) => { const u = val(x, sort.k) ?? '', v = val(y, sort.k) ?? ''; return (u > v ? 1 : u < v ? -1 : 0) * sort.d }), [rows, q, cat, loc, cond, st, ph, sort])
   const pages = Math.max(1, Math.ceil(list.length / PS)), view = list.slice((page - 1) * PS, page * PS)
   const viewA = modal?.type === 'view' && rows.find(r => r.id === modal.id)
-  const photoKey = [...view, viewA].map(a => a?.photo_path).filter(Boolean).join('|')
-  useEffect(() => { if (photoKey) photoUrls(photoKey.split('|')).then(u => setUrls(o => ({ ...o, ...u }))) }, [photoKey])
+  const thumbKey = view.map(a => a.photo_path).filter(Boolean).join('|'), bigKey = viewA?.photo_path || ''
+  useEffect(() => { if (thumbKey) thumbUrls(thumbKey.split('|')).then(u => setThumbs(o => ({ ...o, ...u }))) }, [thumbKey])
+  useEffect(() => { if (bigKey) photoUrls([bigKey]).then(u => setUrls(o => ({ ...o, ...u }))) }, [bigKey])
   const open = a => setModal({ type: 'view', id: a.id })
   const asRows = () => list.map(a => ({ Kode: a.code, 'Nama Barang': a.name, Kategori: a.asset_types?.categories?.name, Jenis: a.asset_types?.name, Merek: a.brand, Model: a.model, Quantity: a.qty_total, Satuan: a.unit, Tersedia: a.qty_available, Lokasi: a.locations?.name, Departemen: a.departments?.name, Kondisi: a.condition, Status: a.status, 'Tanggal Pengadaan': a.procurement_date, 'Penanggung Jawab': a.responsible }))
   const selIds = list.filter(a => sel.has(a.id)).map(a => a.id)
@@ -77,7 +78,7 @@ export default function Assets() {
         <thead><tr>{isAdmin && <th className="th"><input type="checkbox" checked={allSel} onChange={toggleAll} aria-label="Pilih semua" /></th>}<th className="th">Foto</th>{[['code', 'Kode'], ['name', 'Nama Barang'], ['cat', 'Kategori'], ['type', 'Jenis'], ['brand', 'Merek'], ['qty_total', 'Total'], ['qty_available', 'Tersedia'], ['loc', 'Lokasi'], ['condition', 'Kondisi'], ['status', 'Status']].map(([k, h]) => <th key={k} className="th cursor-pointer select-none" onClick={() => setSort({ k, d: sort.k === k ? -sort.d : 1 })}>{h}{sort.k === k ? (sort.d > 0 ? ' ↑' : ' ↓') : ''}</th>)}<th className="th">Aksi</th></tr></thead>
         <tbody>{view.map(a => <tr key={a.id}>{isAdmin && <td className="td"><input type="checkbox" checked={sel.has(a.id)} onChange={() => toggle(a.id)} aria-label={`Pilih ${a.name}`} /></td>}
           <td className="td !py-2"><button onClick={() => open(a)} className="block h-11 w-11 rounded-lg overflow-hidden border border-line bg-soft" title="Lihat foto" aria-label={`Lihat foto ${a.name}`}>
-            {a.photo_path && urls[a.photo_path] ? <img src={urls[a.photo_path]} alt="" loading="lazy" className="h-full w-full object-cover" /> : <ImageOff size={16} className="m-auto text-mute" />}</button></td>
+            {a.photo_path && thumbs[a.photo_path] ? <img src={thumbs[a.photo_path]} alt="" loading="lazy" className="h-full w-full object-cover" /> : <ImageOff size={16} className="m-auto text-mute" />}</button></td>
           <td className="td"><Link to={`/assets/${a.id}`} className="text-brand font-semibold">{a.code}</Link></td><td className="td font-semibold"><button className="font-semibold text-left hover:text-brand hover:underline" onClick={() => open(a)}>{a.name}</button></td><td className="td">{a.asset_types?.categories?.name}</td><td className="td">{a.asset_types?.name}</td>
           <td className="td">{a.brand}</td><td className="td">{a.qty_total} {a.unit}</td><td className="td">{a.qty_available}</td><td className="td">{a.locations?.name}</td>
           <td className="td">{a.condition}</td><td className="td"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${BADGE[a.status]}`}>{a.status}</span></td>
