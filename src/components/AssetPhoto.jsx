@@ -15,8 +15,8 @@ export function PhotoManager({ asset, url, canWrite, onChange, className = 'h-56
   async function pick(e) {
     const f = e.target.files?.[0]; e.target.value = ''
     if (!f) return
-    setBusy(true); const err = await uploadAssetPhoto(asset, f); setBusy(false)
-    onChange(err || 'Foto berhasil disimpan', !!err)
+    setBusy(true); const r = await uploadAssetPhoto(asset, f); setBusy(false)
+    if (r.error || r.info) onChange(r.error || `Foto berhasil disimpan (diperkecil ${r.info})`, !!r.error)
   }
   async function del() {
     if (!window.confirm(`Hapus foto "${asset.name}"?`)) return
@@ -27,7 +27,7 @@ export function PhotoManager({ asset, url, canWrite, onChange, className = 'h-56
     {asset.photo_path && url ? <img src={url} alt={asset.name} onClick={() => setZoom(true)} className={`${className} rounded-xl border border-line object-contain bg-page cursor-zoom-in`} />
       : <div className={`${className} rounded-xl bg-soft grid place-items-center text-mute text-sm`}><div className="text-center">{asset.photo_path ? 'Memuat foto...' : <><ImageOff className="mx-auto mb-1" size={28} />Belum ada foto</>}</div></div>}
     {canWrite && <div className="flex flex-wrap gap-2">
-      <label className={`btn2 !py-1.5 text-sm cursor-pointer flex items-center gap-2 ${busy ? 'opacity-50 pointer-events-none' : ''}`}><Camera size={16} />{busy ? 'Menyimpan...' : asset.photo_path ? 'Ganti foto' : 'Unggah / ambil foto'}
+      <label className={`btn2 !py-1.5 text-sm cursor-pointer flex items-center gap-2 ${busy ? 'opacity-50 pointer-events-none' : ''}`}><Camera size={16} />{busy ? 'Memperkecil & mengunggah...' : asset.photo_path ? 'Ganti foto' : 'Unggah / ambil foto'}
         <input type="file" accept="image/*" className="hidden" onChange={pick} /></label>
       {asset.photo_path && <button className="btn2 !py-1.5 text-sm !text-bad" disabled={busy} onClick={del}>Hapus foto</button>}</div>}
     {zoom && <Lightbox src={url} alt={asset.name} onClose={() => setZoom(false)} />}
