@@ -1,4 +1,21 @@
 @tailwind base;@tailwind components;@tailwind utilities;
 body{@apply bg-page text-ink font-sans}
 @layer components{.card{@apply bg-white border border-line rounded-2xl p-5 shadow-sm}.btn{@apply bg-navy text-white font-semibold rounded-xl px-4 py-2 hover:bg-brand disabled:opacity-50}.btn2{@apply bg-white text-navy border border-line font-semibold rounded-xl px-4 py-2 hover:bg-soft}.inp{@apply w-full border border-line rounded-xl px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-brand}.th{@apply text-left text-xs font-bold text-mute px-3 py-3 bg-page whitespace-nowrap}.td{@apply px-3 py-3 border-t border-line whitespace-nowrap}}
-@media print { aside, .no-print, button { display: none !important } main { margin-left: 0 !important } body { background: #fff } }
+.print-only { display: none }
+@media print {
+  @page { size: A4 landscape; margin: 10mm }
+  aside, .no-print, button { display: none !important }
+  main { margin-left: 0 !important; padding: 0 !important }
+  body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact }
+  .print-only { display: block !important }
+  .report { overflow: visible !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important }
+  .report-head { display: flex !important; align-items: center; gap: 10px; padding-bottom: 6px; border-bottom: 2px solid #0b2e59; margin-bottom: 6px; font-size: 13px }
+  .report-head img { height: 28px }
+  .report-title { padding: 4px 0 !important; font-size: 14px }
+  .report-table { width: 100% !important; margin-top: 4px !important; border-collapse: collapse; table-layout: auto; font-size: 8.5px }
+  .report-table thead { display: table-header-group }
+  .report-table tr { break-inside: avoid; page-break-inside: avoid }
+  .report-table .th, .report-table .td { white-space: normal !important; word-break: break-word; padding: 3px 4px !important; border: 1px solid #cbd5e1 !important; vertical-align: top }
+  .report-table .th { background: #e8eef6 !important; color: #0b2e59 !important; font-size: 8.5px }
+  .report-table tbody tr:nth-child(even) .td { background: #f7f9fc !important }
+}
