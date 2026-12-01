@@ -31,7 +31,7 @@ export default function Reports() {
   const h = rows?.[0] ? Object.keys(rows[0]) : []
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-extrabold">Reports</h1>
+      <h1 className="text-xl font-extrabold no-print">Reports</h1>
       <div className="flex flex-wrap gap-2 items-center no-print">
         <select className="inp w-auto" value={t} onChange={e => setT(e.target.value)}>{TYPES.map(x => <option key={x}>{x}</option>)}</select>
         <select className="inp w-auto" value={loc} onChange={e => setLoc(e.target.value)} aria-label="Lokasi"><option value="">Semua lokasi</option>{locs.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select>
@@ -40,8 +40,9 @@ export default function Reports() {
         <button className="btn2" onClick={() => exportCSV(rows || [], title) || setErr('Tidak ada data untuk diexport.')}>Export Excel</button>
         <button className="btn2" onClick={() => window.print()}>Export PDF</button></div>
       {err && <div className="card text-bad">{err}</div>}
-      <div className="card p-0 overflow-x-auto"><div className="px-5 pt-4 font-bold">Laporan {title}{(from || to) && ` (${from || '...'} s/d ${to || '...'})`}</div>
-        {rows ? <table className="w-full text-sm mt-2"><thead><tr>{h.map(k => <th key={k} className="th">{k}</th>)}</tr></thead>
+      <div className="card p-0 overflow-x-auto report"><div className="print-only report-head"><img src="/logo-jakkon.png" alt="" /><div><div className="font-extrabold">JAKKON Asset Management System</div><div className="text-xs">Dicetak {new Date().toLocaleString('id-ID')}</div></div></div>
+        <div className="px-5 pt-4 font-bold report-title">Laporan {title}{(from || to) && ` (${from || '...'} s/d ${to || '...'})`}{rows && <span className="font-normal text-mute text-sm"> · {rows.length} baris</span>}</div>
+        {rows ? <table className="w-full text-sm mt-2 report-table"><thead><tr>{h.map(k => <th key={k} className="th">{k}</th>)}</tr></thead>
           <tbody>{rows.map((r, i) => <tr key={i}>{h.map(k => <td key={k} className="td">{String(r[k] ?? '')}</td>)}</tr>)}
             {!rows.length && <tr><td className="td text-mute">Tidak ada data pada periode ini.</td></tr>}</tbody></table> : !err && <div className="p-5 text-mute">Memuat...</div>}</div>
     </div>)
