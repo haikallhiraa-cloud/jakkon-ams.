@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Plus, Search, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth'
-import { exportCSV } from '../lib/export'
+import { exportXLSX } from '../lib/xlsx'
 const COND = ['Baik', 'Cukup', 'Rusak Ringan', 'Rusak Berat'], PS = 10
 const BADGE = { Tersedia: 'bg-green-50 text-ok', 'Dalam Perawatan': 'bg-amber-50 text-amber-700', Rusak: 'bg-red-50 text-bad' }
 export default function Assets() {
@@ -60,7 +60,7 @@ export default function Assets() {
         <select className="inp w-auto" value={cond} onChange={e => { setCond(e.target.value); setPage(1) }}><option value="">Semua kondisi</option>{COND.map(c => <option key={c}>{c}</option>)}</select>
         <select className="inp w-auto" value={st} onChange={e => { setSt(e.target.value); setPage(1) }}><option value="">Semua status</option>{['Tersedia', 'Dalam Perawatan', 'Rusak'].map(c => <option key={c}>{c}</option>)}</select>
         {canWrite && <button className="btn flex items-center gap-2" onClick={() => setModal({ type: 'add' })}><Plus size={16} />Tambah Aset</button>}
-        <button className="btn2" onClick={() => exportCSV(asRows(), 'aset') || flash('Tidak ada data untuk diexport.', true)}>Export Excel</button>
+        <button className="btn2" onClick={() => exportXLSX(asRows(), 'aset') || flash('Tidak ada data untuk diexport.', true)}>Export Excel</button>
         <button className="btn2" onClick={() => window.print()}>Export PDF</button>
         {canWrite && <Link to="/import" className="btn2">Impor Excel</Link>}
         {isAdmin && selIds.length > 0 && <button className="btn2 !text-bad" onClick={delMany}>Hapus Terpilih ({selIds.length})</button>}

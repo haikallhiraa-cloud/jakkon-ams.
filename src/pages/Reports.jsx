@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { exportCSV } from '../lib/export'
+import { exportXLSX } from '../lib/xlsx'
 const TYPES = ['Total aset', 'Per kategori', 'Quantity', 'Per lokasi', 'Kondisi aset', 'Maintenance', 'Perubahan stok', 'Aset rusak']
 async function build(t, from, to, loc) {
   const inR = d => (!from && !to) || (d && (!from || d >= from) && (!to || d <= to))
@@ -37,7 +37,7 @@ export default function Reports() {
         <select className="inp w-auto" value={loc} onChange={e => setLoc(e.target.value)} aria-label="Lokasi"><option value="">Semua lokasi</option>{locs.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select>
         <input className="inp w-auto" type="date" value={from} onChange={e => setFrom(e.target.value)} aria-label="Dari tanggal" /><span className="text-mute">s/d</span>
         <input className="inp w-auto" type="date" value={to} onChange={e => setTo(e.target.value)} aria-label="Sampai tanggal" />
-        <button className="btn2" onClick={() => exportCSV(rows || [], title) || setErr('Tidak ada data untuk diexport.')}>Export Excel</button>
+        <button className="btn2" onClick={() => exportXLSX(rows || [], title) || setErr('Tidak ada data untuk diexport.')}>Export Excel</button>
         <button className="btn2" onClick={() => window.print()}>Export PDF</button></div>
       {err && <div className="card text-bad">{err}</div>}
       <div className="card p-0 overflow-x-auto report"><div className="print-only report-head"><img src="/logo-jakkon.png" alt="" /><div><div className="font-extrabold">JAKKON Asset Management System</div><div className="text-xs">Dicetak {new Date().toLocaleString('id-ID')}</div></div></div>
