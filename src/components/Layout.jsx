@@ -3,6 +3,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { LayoutDashboard, Boxes, Tags, MapPin, ScanLine, Printer, ClipboardCheck, Wrench, BarChart3, Users, KeyRound, Upload, LogOut, Menu } from 'lucide-react'
 import { useAuth } from '../auth'
 import { supabase } from '../lib/supabase'
+import InstallButton from './InstallButton'
 const ROLE = { admin: 'Administrator', staff: 'Staff', viewer: 'Viewer' }
 export default function Layout() {
   const [open, setOpen] = useState(false), [pwd, setPwd] = useState(false)
@@ -28,6 +29,7 @@ export default function Layout() {
         <div className="border-t border-line pt-3">
           <div className="px-2 text-sm font-semibold truncate">{profile.full_name || 'Pengguna'}</div>
           <div className="px-2 text-xs text-mute mb-2">{ROLE[role]}</div>
+          <InstallButton className="mb-2" />
           <button onClick={() => setPwd(true)} className="btn2 w-full mb-2 flex items-center justify-center gap-2"><KeyRound size={16} />Ganti Password</button>
           <button onClick={signOut} className="btn2 w-full flex items-center justify-center gap-2"><LogOut size={16} />Keluar</button>
         </div>
