@@ -22,9 +22,10 @@ export function parseCSV(text) {
 }
 export async function parseFile(file) {
   if (/\.csv$/i.test(file.name)) return parseCSV(await file.text())
+  if (/\.xls$/i.test(file.name)) throw new Error('File .xls (Excel lama) belum didukung. Buka di Excel lalu Save As "Excel Workbook (.xlsx)".')
   if (!/\.xlsx$/i.test(file.name)) throw new Error('Format file harus .xlsx atau .csv.')
   const { default: readXlsxFile } = await import('read-excel-file')
-  return readXlsxFile(file)
+  return readXlsxFile(file, { sheet: 1 })
 }
 const valid = v => { const t = new Date(v + 'T00:00:00Z'); return !isNaN(t) && t.toISOString().slice(0, 10) === v ? v : undefined }
 const toDate = v => {
@@ -44,7 +45,7 @@ const toNum = v => {
 }
 const norm = v => String(v ?? '').trim().replace(/\s+/g, ' ')
 export function buildRows(raw, ref, existing) {
-  const head = (raw[0] || []).map(h => String(h ?? '').trim().toLowerCase()), idx = {}
+  const head = (raw[0] || []).map(h => String(h ?? '').replace(/\*/g, '').trim().replace(/\s+/g, ' ').toLowerCase()), idx = {}
   for (const [k, al] of Object.entries(ALIAS)) idx[k] = head.findIndex(h => al.includes(h))
   const miss = Object.entries(REQ).filter(([k]) => idx[k] < 0).map(([, l]) => l)
   if (miss.length) throw new Error('Kolom wajib tidak ditemukan: ' + miss.join(', ') + '. Gunakan template yang disediakan.')
@@ -69,7 +70,7 @@ export function buildRows(raw, ref, existing) {
     const isNew = { cat: !!category && !catObj, type: !!type && !typeObj, loc: !!location && !ref.locs.some(x => x.name === location), dep: !!department && !ref.deps.some(x => x.name === department) }
     const key = [lc(name), lc(c('brand')), lc(c('model')), lc(location)].join('|'), dup = !errors.length && seen.has(key)
     if (!errors.length) seen.add(key)
-    out.push({ line: i + 2, name, cat: category, type, qty, errors, dup, isNew,
+    out.push({ line: i + 2, raw: r, name, cat: category, type, qty, errors, dup, isNew,
       news: [isNew.cat && 'kategori', isNew.type && 'jenis', isNew.loc && 'lokasi', isNew.dep && 'departemen'].filter(Boolean),
       names: { category, type, location, department },
       base: errors.length ? null : { name, brand: c('brand'), model: c('model'), qty_total: qty, unit: c('unit') || 'Unit', condition: COND.find(x => lc(x) === lc(cond)), procurement_date: date, responsible: c('pic'), acquisition_value: val } })
