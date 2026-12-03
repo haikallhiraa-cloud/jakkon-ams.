@@ -15,7 +15,9 @@ body{@apply bg-page text-ink font-sans}
   .report-table { width: 100% !important; margin-top: 4px !important; border-collapse: collapse; table-layout: auto; font-size: 8.5px }
   .report-table thead { display: table-header-group }
   .report-table tr { break-inside: avoid; page-break-inside: avoid }
-  .report-table .th, .report-table .td { white-space: normal !important; word-break: break-word; padding: 3px 4px !important; border: 1px solid #cbd5e1 !important; vertical-align: top }
+  .report-table .th, .report-table .td { white-space: normal !important; word-break: break-word; padding: 3px 4px !important; border: 1px solid #cbd5e1 !important; vertical-align: middle }
   .report-table .th { background: #e8eef6 !important; color: #0b2e59 !important; font-size: 8.5px }
   .report-table tbody tr:nth-child(even) .td { background: #f7f9fc !important }
+  .report-table .report-photo { width: 52px; padding: 2px !important; text-align: center }
+  .report-table .report-photo img, .report-table .report-photo div { width: 46px !important; height: 46px !important; border-radius: 4px !important }
 }
