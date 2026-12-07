@@ -1,6 +1,6 @@
 // Service worker JAKKON AMS: membuat aplikasi bisa diinstal dan membuka tampilan dasar saat offline.
 // Data Supabase dan request non-GET tidak pernah di-cache.
-const CACHE = 'jakkon-ams-v2'
+const CACHE = 'jakkon-ams-v3'
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/logo-jakkon.png', '/icons/icon-192.png', '/icons/icon-512.png']
 
 self.addEventListener('install', e => {
@@ -14,7 +14,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request
   const url = new URL(req.url)
-  if (req.method !== 'GET' || url.origin !== self.location.origin) return
+  if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return
 
   // Halaman: selalu coba jaringan dulu supaya versi terbaru langsung tampil, cadangan dari cache.
   if (req.mode === 'navigate') {
